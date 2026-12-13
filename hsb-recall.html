@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>HSB Recall · Quick practice</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* Same visual family as Kevin's Lunch: cream ground, garden green, gold for goals, Baloo 2 + Nunito */
+:root{color-scheme:light dark;--bg:light-dark(#FFF7EC,#17121f);--card:light-dark(#ffffff,#221b2e);--ink:light-dark(#211A33,#f3eefb);--soft:light-dark(#5E5672,#b9b0c9);--line:light-dark(#EADFCC,#3a3149);--lime:light-dark(#1b8a50,#3fc47e);--sea:light-dark(#1772a8,#5bb6ea);--mango:light-dark(#d9690a,#ff9a3d);--hib:light-dark(#c92c58,#ff6b93);--grape:light-dark(#6C4AB6,#b394f0);--gold:#FFC93C;--ok:light-dark(#1E7A47,#5fd38d);--okbg:light-dark(#E4F7EC,#173826);--bad:light-dark(#C42640,#ff7a8c);--badbg:light-dark(#FDE8EC,#3a1a22);--tone:var(--lime)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden],.hidden{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.55 Nunito,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%;overflow-x:clip}
+h1,h2,h3{font-family:"Baloo 2","Trebuchet MS",system-ui,sans-serif;font-weight:800;line-height:1.05;margin:0 0 10px}
+h1{font-size:clamp(34px,9vw,48px)} h2{font-size:28px} h3{font-size:22px}
+p{margin:0 0 12px} b{font-weight:800}
+button{font:inherit;color:inherit;cursor:pointer}
+.wrap{max-width:560px;margin:0 auto;padding:0 16px}
+.bar{position:sticky;top:0;z-index:10;background:var(--bg);border-bottom:2px solid var(--line)}
+.bar .wrap{display:flex;align-items:center;gap:10px;min-height:58px}
+.brand{font-family:"Baloo 2",sans-serif;font-weight:800;font-size:22px;white-space:nowrap}
+.brand span{color:var(--lime)}
+.pill{margin-left:auto;font-size:14px;font-weight:800;color:var(--soft);white-space:nowrap}
+.pill.online{color:var(--ok)} .pill.offline{color:var(--mango)}
+.band{background:var(--tone);color:#fff;padding:26px 0 22px}
+.kick{font-weight:800;opacity:.92;margin-bottom:4px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.stats div{background:rgba(255,255,255,.17);border-radius:16px;padding:10px 12px}
+.stats b{display:block;font-family:"Baloo 2",sans-serif;font-size:30px;line-height:1.1}
+.stats span{font-size:15px}
+.card{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:18px;margin:14px 0}
+.today{border-color:var(--gold);border-width:3px}
+.btn{display:flex;width:100%;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:10px 22px;border-radius:14px;border:0;background:var(--tone);color:#fff;font-weight:800;font-size:18px;text-decoration:none;margin-top:12px}
+.btn.ghost{background:transparent;color:var(--ink);border:2px solid var(--line)}
+.btn.gold{background:var(--gold);color:#211A33}
+.btn.ok{background:var(--ok)} .btn.bad{background:var(--bad)}
+.btn:active{transform:scale(.98)}
+.btn:focus-visible,.opt:focus-visible,.chip:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.track{height:16px;border-radius:8px;background:var(--card);border:2px solid var(--line);overflow:hidden;margin:8px 0 4px}
+.track i{display:block;height:100%;width:0;background:var(--tone);border-radius:8px;transition:width .5s}
+.track.full i{background:var(--gold)}
+.note{font-size:16px;color:var(--soft)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.chip{min-height:46px;padding:8px 15px;border-radius:999px;border:2px solid var(--line);background:var(--card);font-weight:800;font-size:16px;display:inline-flex;align-items:center;gap:8px}
+.chip i{width:14px;height:14px;border-radius:50%;background:var(--k);flex:none;opacity:.35}
+.chip.on{border-color:var(--ink)} .chip.on i{opacity:1}
+.mrow{display:flex;align-items:center;gap:10px;margin:10px 0;font-size:16px;font-weight:700}
+.mrow span{flex:1.3}
+.mrow .track{flex:1;height:12px;margin:0}
+.mrow .track i{background:var(--k)}
+.mrow em{width:44px;text-align:right;font-style:normal;color:var(--soft)}
+.qmeta{display:flex;justify-content:space-between;font-size:15px;font-weight:800;color:var(--tone);margin:14px 0 2px}
+.qq{font-weight:800;font-size:20px;margin:6px 0 14px}
+.opts{display:grid;gap:8px}
+.opt{text-align:left;min-height:54px;padding:10px 14px;border-radius:14px;border:2px solid var(--line);background:var(--bg);font-size:18px}
+.opt:disabled{cursor:default}
+.opt.right{border-color:var(--ok);background:var(--okbg)}
+.opt.wrong{border-color:var(--bad);background:var(--badbg)}
+.why{margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--bg);font-size:17px}
+.why b:first-child{display:block;font-size:19px}
+.why.okc b:first-child{color:var(--ok)} .why.badw b:first-child{color:var(--bad)}
+.flash{min-height:230px;display:flex;flex-direction:column;justify-content:center;text-align:center;cursor:pointer;user-select:none}
+.flash .front{font-weight:800;font-size:20px}
+.flash .back{margin-top:16px;padding-top:16px;border-top:2px dashed var(--line)}
+.flash .back b{display:block;font-family:"Baloo 2",sans-serif;font-size:24px;color:var(--tone);margin-bottom:6px}
+.form{display:grid;gap:12px}
+.form label{font-weight:800;display:grid;gap:4px}
+.form input,.form select{font:18px Nunito,sans-serif;min-height:50px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);padding:8px 12px}
+.done-card{text-align:center;border-color:var(--gold);border-width:3px}
+.pts{font-family:"Baloo 2",sans-serif;font-size:56px;display:block;line-height:1}
+.toast{position:fixed;left:50%;bottom:24px;visibility:hidden;transform:translateX(-50%) translateY(200%);background:var(--ink);color:var(--bg);font-weight:800;padding:12px 20px;border-radius:999px;z-index:30;transition:transform .35s;max-width:calc(100% - 32px);text-align:center}
+.toast.show{visibility:visible;transform:translateX(-50%) translateY(0)}
+.confetti{position:fixed;top:-12px;width:10px;height:14px;z-index:60;pointer-events:none;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(105vh) rotate(720deg);opacity:.8}}
+.pop{animation:pop .5s ease-out}
+@keyframes pop{0%{transform:scale(.7);opacity:0}70%{transform:scale(1.06)}100%{transform:scale(1);opacity:1}}
+.link{background:none;border:0;text-decoration:underline;color:var(--soft);padding:8px 4px;min-height:44px;font-size:16px}
+footer{padding:20px 0 40px;font-size:16px;color:var(--soft);text-align:center}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="bar"><div class="wrap"><span class="brand">HSB <span>Recall</span></span><span id="syncPill" class="pill">Saved on this phone</span></div></div>
+
+<main id="app">
+  <!-- SIGN IN -->
+  <section id="screenWelcome" class="hidden">
+    <div class="band"><div class="wrap"><p class="kick">HSB · Form 4 · Quick practice</p><h1>HSB Recall</h1><p>Five minutes of quick-fire questions. Every answer tells you why.</p></div></div>
+    <div class="wrap"><form class="form card" id="si"><h2>Who is studying?</h2>
+      <label>Your first name and surname<input id="inName" autocomplete="name" required maxlength="40"></label>
+      <label>Your class<select id="inClass"></select></label>
+      <button class="btn">Let's go</button>
+      <p class="note">Your progress is saved on this phone and sent to Mr. Legall whenever you are online.</p>
+    </form></div>
+  </section>
+
+  <!-- HOME -->
+  <section id="screenHome" class="hidden">
+    <div class="band"><div class="wrap"><p class="kick" id="hello">Hi</p><h1>HSB Recall</h1><p id="cheer">Optional practice, whenever you feel like it.</p>
+      <div class="stats" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><b id="todayNum">0</b><span>answered today</span></div><div><b id="accNum">–</b><span>correct today</span></div></div>
+    </div></div>
+    <div class="wrap">
+      <div class="card today">
+        <h3>Bonus goal (optional): <span id="goalText">0 / 10</span></h3>
+        <div class="track" id="goalBar"><i></i></div>
+        <p class="note" id="goalMsg" style="margin:0">One round of 10 hits the goal.</p>
+      </div>
+      <p class="note">Extra practice from the Kevin's Lunch lessons you have finished. It's optional: it never affects your lessons. Do a round when you feel like it.</p>
+      <div class="card today hidden" id="emptyMsg"><h3>Nothing to practise yet</h3><p>Finish your first Kevin's Lunch lesson, and its questions will appear here.</p></div>
+      <div class="card">
+        <h3>Choose lessons</h3>
+        <div class="chips" id="topicChips"></div>
+        <div class="row">
+          <button id="btnQuiz" class="btn">Quiz</button>
+          <button id="btnFlash" class="btn ghost">Flashcards</button>
+        </div>
+        <p class="note" style="margin:10px 0 0">Questions you get wrong come back more often until you know them.</p>
+      </div>
+      <div class="card">
+        <h3>Your mastery</h3>
+        <div id="masteryList"></div>
+      </div>
+      <a class="btn gold" href="index.html">Go to today's Kevin's Lunch lesson</a>
+      <footer><button class="link" id="btnSwitch">Not you? Change name or class</button></footer>
+    </div>
+  </section>
+
+  <!-- QUIZ -->
+  <section id="screenQuiz" class="hidden"><div class="wrap">
+    <div class="qmeta"><span id="qTopic"></span><span id="qCount"></span></div>
+    <div class="track" style="height:10px"><i id="roundBar"></i></div>
+    <div class="card">
+      <p class="qq" id="qText"></p>
+      <div class="opts" id="qOpts"></div>
+      <div id="qFeedback" class="why hidden"></div>
+      <button id="btnNext" class="btn hidden" style="background:var(--ink);color:var(--bg)">Next</button>
+    </div>
+    <button id="btnQuitQuiz" class="btn ghost">End round</button>
+  </div></section>
+
+  <!-- FLASHCARDS -->
+  <section id="screenFlash" class="hidden"><div class="wrap">
+    <div class="qmeta"><span id="fTopic"></span><span id="fCount"></span></div>
+    <div class="track" style="height:10px"><i id="fRoundBar"></i></div>
+    <div class="card flash" id="flashCard">
+      <div class="front" id="fFront"></div>
+      <div class="back hidden" id="fBack"></div>
+      <div class="note" id="fHint" style="margin-top:14px">Say the answer in your head, then tap to check.</div>
+    </div>
+    <div class="row hidden" id="fRate">
+      <button class="btn bad" id="btnMissed">Missed it</button>
+      <button class="btn ok" id="btnGotIt">Got it</button>
+    </div>
+    <button id="btnQuitFlash" class="btn ghost">End round</button>
+  </div></section>
+
+  <!-- SUMMARY -->
+  <section id="screenSummary" class="hidden"><div class="wrap">
+    <div class="card done-card pop"><span class="pts" id="sumScore">0 / 0</span><h3 id="sumMsg"></h3></div>
+    <div class="card" id="sumReviewCard"><h3>Look at these again</h3><div id="sumReview"></div></div>
+    <button id="btnAgain" class="btn">Another round</button>
+    <button id="btnHome" class="btn ghost">Home</button>
+  </div></section>
+
+  <!-- SABBATH -->
+  <section id="screenSabbath" class="hidden">
+    <div class="band"><div class="wrap"><h1>Happy Sabbath</h1><p>HSB Recall opens again at 6:00 this evening. Enjoy your day.</p></div></div>
+  </section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="lessons.js"></script>
+<script type="module">
+/* =====================================================================
+   🔧 FIREBASE CONFIG — paste your project's keys here (once per file).
+   Firebase console → Project settings → General → Your apps → Web app.
+   While apiKey still starts with "PASTE", the tool runs in Local mode:
+   everything works and is saved on the phone, nothing is uploaded.
+   ===================================================================== */
+const firebaseConfig = {
+  apiKey: "PASTE_YOUR_API_KEY",
+  authDomain: "PASTE_YOUR_PROJECT.firebaseapp.com",
+  projectId: "PASTE_YOUR_PROJECT_ID",
+  storageBucket: "PASTE_YOUR_PROJECT.appspot.com",
+  messagingSenderId: "PASTE_SENDER_ID",
+  appId: "PASTE_APP_ID"
+};
+
+/* =====================================================================
+   STUDY SUITE CORE (identical in every tool of the suite; keep in sync)
+   - One student identity per phone, shared by all tools on the same site
+     (localStorage + Firebase Anonymous Auth).
+   - Logs to the unified schema: students/{uid} and students/{uid}/dailyLogs/{YYYY-MM-DD}.
+   - Offline-first: increments queue on the phone and upload when online.
+   - Streak: consecutive school days with any activity. Weekends and the
+     holidays in SUITE_BREAKS never break a streak.
+   ===================================================================== */
+const SUITE_FB_VERSION = "10.14.1";
+const SUITE_BREAKS = {"2026-12-24":"Christmas Eve","2026-12-25":"Christmas Day","2026-12-26":"Boxing Day","2026-12-31":"Old Year's Day","2027-01-01":"New Year's Day"};
+const Suite = (() => {
+  const K = "studySuite.";
+  const ld = (k, d) => { try { const v = localStorage.getItem(K + k); return v ? JSON.parse(v) : d; } catch { return d; } };
+  const sv = (k, v) => { try { localStorage.setItem(K + k, JSON.stringify(v)); } catch {} };
+  const pad = n => String(n).padStart(2, "0");
+  const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const parse = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+  const today = () => ymd(new Date());
+  const isRest = s => { const g = parse(s).getDay(); return g === 0 || g === 6 || !!SUITE_BREAKS[s]; };
+  const prevSchoolDay = s => { const d = parse(s); do { d.setDate(d.getDate() - 1); } while (isRest(ymd(d))); return ymd(d); };
+
+  let tool = "unknown", pendKey = "";
+  let profile = ld("profile", null);                         // {displayName, classGroup}
+  let streak = ld("streak", {currentStreak: 0, lastActiveDate: ""});
+  let pending = {days: {}, sessions: 0};
+  let secBank = 0, sessionCounted = false;
+  const fb = {ready: false, db: null, uid: null, m: null};
+  const listeners = {status: [], change: []};
+  const emit = (t, v) => listeners[t].forEach(f => { try { f(v); } catch (e) { console.error(e); } });
+  let status = "local";
+  const setStatus = s => { status = s; emit("status", s); };
+  const configured = !String(firebaseConfig.apiKey).startsWith("PASTE");
+
+  function shownStreak() {
+    const s = streak.lastActiveDate, t = today();
+    return (s && (s === t || s >= prevSchoolDay(t))) ? streak.currentStreak : 0;
+  }
+  function bumpStreak() {
+    const t = today(), s = streak.lastActiveDate;
+    if (s === t) return false;
+    streak = {currentStreak: (s && s >= prevSchoolDay(t)) ? streak.currentStreak + 1 : 1, lastActiveDate: t};
+    sv("streak", streak); return true;
+  }
+
+  /* Record activity. attempted/correct: question counts; seconds: active study time. Returns true if the streak went up. */
+  function log({attempted = 0, correct = 0, seconds = 0} = {}) {
+    const d = today();
+    secBank += seconds;
+    const mins = Math.floor(secBank / 60); secBank -= mins * 60;
+    if (!attempted && !correct && !mins) return false;
+    const p = pending.days[d] || (pending.days[d] = {minutes: 0, attempted: 0, correct: 0});
+    p.attempted += attempted; p.correct += correct; p.minutes += mins;
+    if (!sessionCounted) { pending.sessions += 1; sessionCounted = true; }
+    const up = bumpStreak();
+    sv(pendKey, pending); schedule();
+    return up;
+  }
+
+  async function init(slug) {
+    tool = slug; pendKey = "pending." + slug;
+    pending = ld(pendKey, {days: {}, sessions: 0});
+    setStatus("local");
+    if (!configured) return;
+    try {
+      const base = `https://www.gstatic.com/firebasejs/${SUITE_FB_VERSION}/`;
+      const [appM, authM, fsM] = await Promise.all([import(base + "firebase-app.js"), import(base + "firebase-auth.js"), import(base + "firebase-firestore.js")]);
+      const app = appM.initializeApp(firebaseConfig);
+      const auth = authM.getAuth(app);
+      await authM.setPersistence(auth, authM.browserLocalPersistence);   // returning students stay signed in
+      const user = (await new Promise(res => { const un = authM.onAuthStateChanged(auth, u => { un(); res(u); }); }))
+                   || (await authM.signInAnonymously(auth)).user;
+      Object.assign(fb, {db: fsM.getFirestore(app), uid: user.uid, m: fsM, ready: true});
+      await pull();
+      setStatus(navigator.onLine ? "online" : "offline");
+      sync();
+    } catch (e) { console.warn("[suite] Firebase unavailable, staying local:", e); setStatus("offline"); }
+  }
+
+  /* Adopt server values when they are newer (another tool, or a reinstall with the same login). */
+  async function pull() {
+    const {doc, getDoc} = fb.m;
+    try {
+      const s = await getDoc(doc(fb.db, "students", fb.uid));
+      if (s.exists()) {
+        const v = s.data(); let changed = false;
+        if (v.lastActiveDate && v.lastActiveDate > (streak.lastActiveDate || "")) { streak = {currentStreak: v.currentStreak || 0, lastActiveDate: v.lastActiveDate}; sv("streak", streak); changed = true; }
+        if (!profile && v.displayName) { profile = {displayName: v.displayName, classGroup: v.classGroup || ""}; sv("profile", profile); changed = true; }
+        if (changed) emit("change");
+      }
+    } catch (e) { console.warn("[suite] pull failed", e); }
+  }
+
+  let timer = null, busy = false;
+  const schedule = () => { clearTimeout(timer); timer = setTimeout(sync, 2500); };
+  async function sync() {
+    if (!fb.ready || busy || !profile) return;
+    const days = Object.keys(pending.days);
+    if (!days.length && !pending.sessions) { setStatus("online"); return; }
+    busy = true; setStatus("syncing");
+    const snap = JSON.parse(JSON.stringify(pending));
+    const {doc, writeBatch, increment, arrayUnion, serverTimestamp} = fb.m;
+    try {
+      const b = writeBatch(fb.db);
+      for (const d of days) {
+        const p = snap.days[d];
+        b.set(doc(fb.db, "students", fb.uid, "dailyLogs", d), {
+          date: d, minutesStudied: increment(p.minutes), questionsAttempted: increment(p.attempted),
+          questionsCorrect: increment(p.correct), toolsUsed: arrayUnion(tool), lastUpdated: serverTimestamp()
+        }, {merge: true});
+      }
+      b.set(doc(fb.db, "students", fb.uid), {
+        displayName: profile.displayName, classGroup: profile.classGroup || "",
+        totalSessions: increment(snap.sessions), currentStreak: streak.currentStreak,
+        lastActiveDate: streak.lastActiveDate, updatedAt: serverTimestamp()
+      }, {merge: true});
+      await Promise.race([b.commit(), new Promise((_, r) => setTimeout(() => r(new Error("timeout")), 10000))]);
+      for (const d of days) {
+        const p = pending.days[d], s = snap.days[d];
+        p.minutes -= s.minutes; p.attempted -= s.attempted; p.correct -= s.correct;
+        if (p.minutes <= 0 && p.attempted <= 0 && p.correct <= 0) delete pending.days[d];
+      }
+      pending.sessions -= snap.sessions; sv(pendKey, pending);
+      setStatus("online");
+    } catch (e) { console.warn("[suite] sync failed, will retry", e); setStatus("offline"); }
+    finally { busy = false; }
+  }
+  window.addEventListener("online", sync);
+  window.addEventListener("offline", () => fb.ready && setStatus("offline"));
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "hidden") return;
+    if (secBank >= 30 && pending.days[today()]) { pending.days[today()].minutes += 1; secBank = 0; sv(pendKey, pending); }
+    sync();
+  });
+
+  return {
+    init, log, sync, today, ymd, parse, isRest,
+    streak: shownStreak,
+    profile: () => profile,
+    setProfile: p => { profile = {displayName: p.displayName, classGroup: p.classGroup || ""}; sv("profile", profile); schedule(); },
+    status: () => status,
+    on: (t, f) => listeners[t].push(f),
+    /* Saturday until 6 pm: tools close for the Sabbath. */
+    sabbath: () => { const n = new Date(); return n.getDay() === 6 && n.getHours() < 18; }
+  };
+})();
+window.Suite = Suite;
+
+
+/* =====================================================================
+   HSB RECALL settings
+   ===================================================================== */
+const TOOL_SLUG = "hsb-recall";
+const DAILY_TARGET = 10;   // one round: this is optional bonus practice (Andrew, 13 Dec: no fatigue)
+const ROUND_SIZE = 10;
+const CLASSES = ["4Ania","4Barnabus","4Caleb"];   // same list as Kevin's Lunch
+const LS = "hsbRecall.";
+
+/* =====================================================================
+   QUESTION BANK — CSEC Human & Social Biology
+   a = correct answer, w = wrong options (shuffled on screen), e = explanation
+   ===================================================================== */
+/* QUESTIONS come from Kevin's Lunch itself (lessons.js), only from lessons this student has FINISHED.
+   Multiple-choice and claim questions become quiz questions; one-blank fills and recall items become
+   "fill the gap" questions. Predictions, writing, tiles and questions that need a picture on the page are left out. */
+const KL = (() => { try { return JSON.parse(localStorage.getItem("kevinsLunch.v1") || "{}") || {}; } catch { return {}; } })();
+const ALL_L = (window.LESSONS || []).concat(window.BONUS ? [window.BONUS] : []);
+const strip = x => String(x == null ? "" : x).replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+const NEEDS_PAGE = /look at|panel|diagram|graph|in the sentence|line x|line y|above|below|picture|photo|shown|both labels|this label|the table|the dish|the map/i;
+const UNLOCKED = ALL_L.filter(l => (KL.teacher && KL.allOpen) || (KL.done && KL.done[l.day]));
+const lname = l => (l.bonus ? "Bonus" : "Day " + l.day) + ": " + l.title;
+const TOPICS = Object.fromEntries(UNLOCKED.map(l => ["L" + l.day, lname(l)]));
+const TOPIC_COLOURS = Object.fromEntries(UNLOCKED.map(l => ["L" + l.day, l.c || "var(--lime)"]));
+const three = a => a.slice().sort(() => Math.random() - .5).slice(0, 3);
+const BANK = UNLOCKED.flatMap(l => {
+  const t = "L" + l.day, out = [];
+  for (const [id, q] of Object.entries(l.qs || {})) {
+    if (q.pred || NEEDS_PAGE.test(q.q || "")) continue;
+    const ty = q.t || "mcq";
+    if (ty === "mcq" && q.o && q.a != null) out.push({id, t, q: strip(q.q), a: strip(q.o[q.a]), w: three(q.o.filter((_, n) => n !== q.a).map(strip)), e: strip(q.why)});
+    else if (ty === "cb" && q.claims) out.push({id, t, q: strip(q.q), a: strip(q.claims[q.ca]), w: three(q.claims.filter((_, n) => n !== q.ca).map(strip)), e: strip(q.why)});
+    else if (ty === "fill" && q.ans && q.ans.length === 1 && q.bank) out.push({id, t, q: strip(q.q).replace(/_{2,}/g, "_____"), a: strip(q.ans[0]), w: three(q.bank.filter(x => x !== q.ans[0]).map(strip)), e: strip(q.why)});
+  }
+  for (const [k, r] of Object.entries(l.recall || {})) if (r.ans && r.bank) out.push({id: "rc" + l.day + k, t, q: strip(r.q).replace(/_{2,}/g, "_____"), a: strip(r.ans[0]), w: three(r.bank.filter(x => x !== r.ans[0]).map(strip)), e: "From " + lname(l) + "."});
+  return out.filter(x => x.q && x.a && x.w.length);
+});
+
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+const load = (k, d) => { try { const v = localStorage.getItem(LS + k); return v ? JSON.parse(v) : d; } catch { return d; } };
+const save = (k, v) => { try { localStorage.setItem(LS + k, JSON.stringify(v)); } catch {} };
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const GOOD = ["Correct!","Yes! You got it.","Spot on.","Nice one!","Exactly right.","You know this."];
+const pick = a => a[Math.floor(Math.random() * a.length)];
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast._h); toast._h = setTimeout(() => t.classList.remove("show"), 2600); }
+function confetti() {
+  const colors = ["#1b8a50","#FFC93C","#d9690a","#c92c58","#1772a8","#6C4AB6"];
+  for (let i = 0; i < 70; i++) {
+    const c = document.createElement("i"); c.className = "confetti";
+    c.style.left = Math.random() * 100 + "vw"; c.style.background = colors[i % colors.length];
+    c.style.animationDuration = 1.6 + Math.random() * 1.6 + "s"; c.style.animationDelay = Math.random() * .4 + "s";
+    document.body.appendChild(c); setTimeout(() => c.remove(), 3800);
+  }
+  if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
+}
+
+/* ---------- local state ---------- */
+let day = load("day", {date: Suite.today(), attempted: 0, correct: 0, celebrated: false});
+let mastery = load("mastery", {});           // {questionId: box 0..4}
+let selectedTopics = load("topics2", Object.keys(TOPICS)).filter(t => TOPICS[t]);
+{ const known = load("known", []); Object.keys(TOPICS).forEach(t => { if (!known.includes(t) && !selectedTopics.includes(t)) selectedTopics.push(t); }); save("known", Object.keys(TOPICS)); if (!selectedTopics.length) selectedTopics = Object.keys(TOPICS); save("topics2", selectedTopics); }
+let lastTick = Date.now();
+const rollDay = () => { if (day.date !== Suite.today()) { day = {date: Suite.today(), attempted: 0, correct: 0, celebrated: false}; save("day", day); } };
+
+function recordAnswer(correct) {
+  rollDay();
+  const now = Date.now(), seconds = Math.min((now - lastTick) / 1000, 90);   // idle gaps over 90 s don't count
+  lastTick = now;
+  const streakUp = Suite.log({attempted: 1, correct: correct ? 1 : 0, seconds});
+  day.attempted++; if (correct) day.correct++;
+  let hit = false;
+  if (!day.celebrated && day.attempted >= DAILY_TARGET) { day.celebrated = true; hit = true; }
+  save("day", day);
+  return hit;
+}
+function setMastery(id, correct) { mastery[id] = correct ? Math.min((mastery[id] || 0) + 1, 4) : 0; save("mastery", mastery); }
+
+/* ---------- screens ---------- */
+const SCREENS = ["Welcome","Home","Quiz","Flash","Summary","Sabbath"];
+function show(n) { SCREENS.forEach(s => $("screen" + s).classList.toggle("hidden", s !== n)); window.scrollTo(0, 0); }
+Suite.on("status", s => {
+  const p = $("syncPill");
+  p.className = "pill " + (s === "online" ? "online" : s === "offline" ? "offline" : "");
+  p.textContent = {online:"● Synced", syncing:"Syncing…", offline:"● Offline: saved", local:"Saved on this phone"}[s] || "";
+});
+
+function renderHome() {
+  rollDay();
+  const p = Suite.profile(), st = Suite.streak();
+  $("hello").textContent = `Hi ${p.displayName.split(" ")[0]}${p.classGroup ? " · " + p.classGroup : ""}`;
+  $("todayNum").textContent = day.attempted;
+  $("accNum").textContent = day.attempted ? Math.round(100 * day.correct / day.attempted) + "%" : "–";
+  const pct = Math.min(100, 100 * day.attempted / DAILY_TARGET);
+  $("goalText").textContent = `${Math.min(day.attempted, DAILY_TARGET)} / ${DAILY_TARGET}`;
+  $("goalBar").querySelector("i").style.width = pct + "%";
+  $("goalBar").classList.toggle("full", pct >= 100);
+  $("goalMsg").textContent = pct >= 100 ? "Bonus goal done for today. That's plenty: rest your brain." : "One round of 10 is plenty, if you want it.";
+  $("topicChips").innerHTML = Object.entries(TOPICS).map(([k, v]) =>
+    `<button class="chip ${selectedTopics.includes(k) ? "on" : ""}" data-t="${k}" style="--k:${TOPIC_COLOURS[k]}"><i></i>${esc(v)}</button>`).join("");
+  $("emptyMsg").classList.toggle("hidden", !!BANK.length);
+  $("masteryList").innerHTML = Object.entries(TOPICS).map(([k, v]) => {
+    const qs = BANK.filter(q => q.t === k);
+    const m = qs.length ? Math.round(100 * qs.reduce((s, q) => s + (mastery[q.id] || 0), 0) / (qs.length * 4)) : 0;
+    return `<div class="mrow" style="--k:${TOPIC_COLOURS[k]}"><span>${esc(v)}</span><div class="track"><i style="width:${m}%"></i></div><em>${m}%</em></div>`;
+  }).join("");
+}
+$("topicChips").addEventListener("click", e => {
+  const b = e.target.closest(".chip"); if (!b) return;
+  const t = b.dataset.t;
+  selectedTopics = selectedTopics.includes(t) ? selectedTopics.filter(x => x !== t) : [...selectedTopics, t];
+  if (!selectedTopics.length) { selectedTopics = [t]; toast("Pick at least one topic"); }
+  save("topics2", selectedTopics); renderHome();
+});
+
+/* Weaker questions (low mastery) are far more likely to be picked. */
+function pickRound() {
+  if (!BANK.length) return [];
+  const pool = BANK.filter(q => selectedTopics.includes(q.t));
+  return shuffle(pool.map(q => ({q, k: Math.random() / (5 - (mastery[q.id] || 0))})).sort((a, b) => a.k - b.k).slice(0, ROUND_SIZE).map(x => x.q));
+}
+
+let round = [], idx = 0, score = 0, missed = [], mode = "quiz";
+const tone = q => document.documentElement.style.setProperty("--tone", TOPIC_COLOURS[q.t]);
+function startRound(m) {
+  if (Suite.sabbath()) return show("Sabbath");
+  mode = m; round = pickRound(); if (!round.length) { toast("Finish a Kevin's Lunch lesson first."); return goHome(); } idx = 0; score = 0; missed = []; lastTick = Date.now();
+  if (mode === "quiz") { show("Quiz"); renderQuestion(); } else { show("Flash"); renderCard(); }
+}
+function afterAnswer(q, correct) {
+  if (correct) score++; else missed.push(q);
+  setMastery(q.id, correct);
+  if (recordAnswer(correct)) toast("That's your 10 for today. Nice work. That's plenty.");
+}
+
+/* quiz */
+function renderQuestion() {
+  const q = round[idx]; tone(q);
+  $("qTopic").textContent = TOPICS[q.t];
+  $("qCount").textContent = `${idx + 1} / ${round.length}`;
+  $("roundBar").style.width = (100 * idx / round.length) + "%";
+  $("qText").textContent = q.q;
+  $("qOpts").innerHTML = shuffle([q.a, ...q.w]).map(o => `<button class="opt" data-c="${o === q.a ? 1 : 0}">${esc(o)}</button>`).join("");
+  $("qFeedback").className = "why hidden";
+  $("btnNext").classList.add("hidden");
+}
+$("qOpts").addEventListener("click", e => {
+  const b = e.target.closest(".opt"); if (!b || b.disabled) return;
+  const q = round[idx], ok = b.dataset.c === "1";
+  $("qOpts").querySelectorAll(".opt").forEach(o => { o.disabled = true; if (o.dataset.c === "1") o.classList.add("right"); });
+  if (!ok) b.classList.add("wrong");
+  const f = $("qFeedback");
+  f.className = "why " + (ok ? "okc" : "badw");
+  f.innerHTML = (ok ? `<b>${pick(GOOD)}</b>` : `<b>Not quite, and that's okay.</b>The answer: <b>${esc(q.a)}</b>. `) + esc(q.e) + (ok ? "" : "<br><i>This one will come back soon so you can get it next time.</i>");
+  if (navigator.vibrate) navigator.vibrate(ok ? 20 : [40, 30, 40]);
+  afterAnswer(q, ok);
+  $("btnNext").textContent = idx + 1 < round.length ? "Next ›" : "See my score";
+  $("btnNext").classList.remove("hidden");
+  $("btnNext").scrollIntoView({behavior: "smooth", block: "nearest"});
+});
+$("btnNext").addEventListener("click", () => { idx++; idx < round.length ? renderQuestion() : finishRound(); });
+$("btnQuitQuiz").addEventListener("click", finishRound);
+
+/* flashcards */
+function renderCard() {
+  const q = round[idx]; tone(q);
+  $("fTopic").textContent = TOPICS[q.t];
+  $("fCount").textContent = `${idx + 1} / ${round.length}`;
+  $("fRoundBar").style.width = (100 * idx / round.length) + "%";
+  $("fFront").textContent = q.q;
+  $("fBack").innerHTML = `<b>${esc(q.a)}</b><span class="note">${esc(q.e)}</span>`;
+  $("fBack").classList.add("hidden"); $("fHint").classList.remove("hidden"); $("fRate").classList.add("hidden");
+}
+$("flashCard").addEventListener("click", () => { $("fBack").classList.remove("hidden"); $("fHint").classList.add("hidden"); $("fRate").classList.remove("hidden"); });
+const rate = ok => { afterAnswer(round[idx], ok); idx++; idx < round.length ? renderCard() : finishRound(); };
+$("btnGotIt").addEventListener("click", () => rate(true));
+$("btnMissed").addEventListener("click", () => rate(false));
+$("btnQuitFlash").addEventListener("click", finishRound);
+
+/* summary */
+function finishRound() {
+  document.documentElement.style.removeProperty("--tone");
+  const done = score + missed.length;
+  if (!done) return goHome();
+  $("sumScore").textContent = `${score} / ${done}`;
+  const r = score / done;
+  $("sumMsg").textContent = r === 1 ? "Perfect round!" : r >= .7 ? "Great recall. Keep it up!" : "Good effort. The ones you missed will come back soon.";
+  $("sumReviewCard").classList.toggle("hidden", !missed.length);
+  $("sumReview").innerHTML = missed.map(q => `<p><b>${esc(q.q)}</b><br>${esc(q.a)}</p>`).join("");
+  Suite.sync(); show("Summary");
+}
+function goHome() { if (Suite.sabbath()) return show("Sabbath"); renderHome(); show("Home"); }
+$("btnAgain").addEventListener("click", () => startRound(mode));
+$("btnHome").addEventListener("click", goHome);
+$("btnQuiz").addEventListener("click", () => startRound("quiz"));
+$("btnFlash").addEventListener("click", () => startRound("flash"));
+
+/* sign in (shared with Kevin's Lunch on the same site) */
+$("inClass").innerHTML = CLASSES.map(c => `<option>${c}</option>`).join("");
+$("si").addEventListener("submit", e => {
+  e.preventDefault();
+  const n = $("inName").value.trim(); if (!n) return;
+  Suite.setProfile({displayName: n, classGroup: $("inClass").value});
+  goHome();
+});
+$("btnSwitch").addEventListener("click", () => {
+  const p = Suite.profile(); $("inName").value = p?.displayName || ""; if (p && CLASSES.includes(p.classGroup)) $("inClass").value = p.classGroup;
+  show("Welcome");
+});
+/* Pick up the name typed into Kevin's Lunch if this phone used it first. */
+function adoptKevinsLunchName() {
+  if (Suite.profile()) return;
+  try { const k = JSON.parse(localStorage.getItem("kevinsLunch.v1") || "{}"); if (k.name) Suite.setProfile({displayName: k.name, classGroup: k.cls || ""}); } catch {}
+}
+Suite.on("change", () => { if (Suite.profile() && !$("screenWelcome").classList.contains("hidden")) goHome(); else if (!$("screenHome").classList.contains("hidden")) renderHome(); });
+
+/* boot */
+adoptKevinsLunchName();
+Suite.profile() ? goHome() : show("Welcome");
+Suite.init(TOOL_SLUG);
+</script>
+</body>
+</html>
