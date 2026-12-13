@@ -1253,7 +1253,7 @@ ${say3("“sugar”","blood glucose stays too high","diabetes mellitus (type 2)"
 <section class="step" data-t="Build the explanation" data-s="Transfer"><p class="bridge"><b>You just</b> explained “sugar” using starch and fibre. <b>Now:</b> turn a chain of ideas into an exam answer.</p><h2>Build an exam answer</h2><p class="big">The chain today: what the nutrient is broken into, where it goes, what the cell does with it, so what.</p>
 <div class="card" data-q="d4t1"></div></section>
 
-<section class="step" data-t="Write it" data-s="Transfer"><p class="bridge"><b>You just</b> built an answer from tiles. <b>Now:</b> plan and write your own, on paper, about food tests.</p><h2>Your turn to write</h2><p class="big">Food tests come up in almost every CSEC paper. A full answer names the reagent, what you do, and the colour that means “yes”.</p>
+<section class="step" data-t="Write it" data-s="Transfer"><p class="bridge"><b>You just</b> built an answer from tiles. <b>Now:</b> plan and write your own, on paper, about food tests.</p><h2>Your turn to write</h2><p class="big">Food tests come up in almost every CSEC paper. A good CSEC answer should name three things: the reagent you use, what you do with it, and the result (the colour you see) when the nutrient is there.</p>
 <div class="card" data-q="d4w1"></div></section>
 
 <section class="step" data-t="Lock it in" data-s="Retrieve"><p class="bridge"><b>You just</b> wrote like an examiner wants. <b>Now:</b> lock in today with a recap and two quick questions.</p><h2>Lock it in</h2>
