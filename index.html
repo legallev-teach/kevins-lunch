@@ -669,12 +669,13 @@ function journeyView(){
   <div class="card"><h3>Kevin's lunch, start to finish</h3>${J.html?J.html("jmap"):""}</div>
   ${strong.length?`<div class="card"><h3>Your strongest days</h3><ul style="margin:0;padding-left:22px">${strong.map(({l,p})=>`<li><b>${l.bonus?"Bonus day":"Day "+l.day}: ${esc(l.title)}</b> · ${p}% of the points</li>`).join("")}</ul></div>`:""}
   ${J.note?`<div class="card mnote"><p class="kick" style="margin:0">A note from Mr. Legall</p><p style="margin:6px 0 0;font-size:18px">${J.note}</p></div>`:""}
-  <div class="card cert" id="cert"><p class="kick" style="margin:0">Human and Social Biology · Christmas 2026</p><h2>Certificate of completion</h2><p style="margin:10px 0 0">This is to certify that</p><p class="nm">${esc(S.name||"")}</p><p style="margin:0">${S.cls?esc(S.cls):""}</p>
+  ${J.cert?J.cert("cert"):`<div class="card cert" id="cert"><p class="kick" style="margin:0">Human and Social Biology · Christmas 2026</p><h2>Certificate of completion</h2><p style="margin:10px 0 0">This is to certify that</p><p class="nm">${esc(S.name||"")}</p><p style="margin:0">${S.cls?esc(S.cls):""}</p>
   <p style="margin:12px auto 0;max-width:420px">completed <b>Kevin's Lunch</b>: 11 lessons and the bonus day, following one Sunday lunch from sunlight in Grandma's garden all the way into Kevin's cells.</p>
-  <p class="sig">Mr. Legall</p><p class="note" style="margin:0">Finished on ${nice(fin)}</p><button class="btn ghost" id="printCert" style="margin-top:14px">Print or save the certificate</button></div>
+  <p class="sig">Mr. Legall</p><p class="note" style="margin:0">Finished on ${nice(fin)}</p><button class="btn ghost" id="printCert" style="margin-top:14px">Print or save the certificate</button></div>`}
   <a class="btn gold" href="#">Back to the path</a></div>`;
   if(J.bind)J.bind("jmap");
-  $("printCert").onclick=()=>{try{window.print();}catch(e){toast("Take a screenshot to keep it.");}};
+  if(J.certBind)J.certBind("cert",{name:S.name||"",cls:S.cls||"",fin:nice(fin),pts:total,lessons:ALL.filter(l=>S.done[l.day]).length+" / "+ALL.length,called});
+  else if($("printCert"))$("printCert").onclick=()=>{try{window.print();}catch(e){toast("Take a screenshot to keep it.");}};
   window.scrollTo(0,0);
 }
 function hub(){

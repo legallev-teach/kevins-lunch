@@ -3142,6 +3142,78 @@ window.PRON=(function(){
   }
   return {mark,speak,bubble,play};
 })();
+/* ---------- Certificate (Andrew 13 Dec: "fancier", and students can save it) ----------
+   window.JOURNEY.cert(id) gives the HTML; window.JOURNEY.certBind(id,d) draws it on a canvas
+   (1080 x 1350, a phone-friendly portrait picture) and wires Save/Share and Print.
+   d = {name, cls, fin (nice date text), pts, lessons, called} */
+(function(){
+ const W=1080,H=1350,GOLD="#C9971C",GOLD2="#F2C94C",INK="#211A33",PUR="#6C4AB6",GRN="#2f8a3a",CREAM="#FFFBF2";
+ const LEAF="M0 0 C-38 -18 -46 -70 -10 -96 C22 -118 60 -96 58 -60 C56 -26 30 -6 0 0Z";
+ const loadImg=src=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src;});
+ const wrap=(c,t,x,y,mw,lh)=>{const w=t.split(" ");let l="",n=0;w.forEach((s,k)=>{const tt=l?l+" "+s:s;if(c.measureText(tt).width>mw&&l){c.fillText(l,x,y+n*lh);n++;l=s;}else l=tt;});c.fillText(l,x,y+n*lh);return n+1;};
+ const fit=(c,t,font,size,mw)=>{let s=size;do{c.font=font.replace("$",s);s-=2;}while(c.measureText(t).width>mw&&s>30);};
+ function leafAt(c,x,y,rot,sc,col){c.save();c.translate(x,y);c.rotate(rot);c.scale(sc,sc);c.fillStyle=col;c.fill(new Path2D(LEAF));c.strokeStyle="rgba(255,255,255,.55)";c.lineWidth=3/sc;c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(8,-50,22,-88);c.stroke();c.restore();}
+ function seal(c,x,y,r){c.save();c.translate(x,y);
+  c.fillStyle=PUR;[[-1,1],[1,1]].forEach(([s])=>{c.beginPath();c.moveTo(s*18,r*.6);c.lineTo(s*40,r+46);c.lineTo(s*22,r+32);c.lineTo(s*4,r+52);c.lineTo(s*-6,r*.6);c.closePath();c.fill();});
+  c.beginPath();for(let i=0;i<48;i++){const a=i*Math.PI/24,rr=i%2?r:r*.9;c.lineTo(Math.cos(a)*rr,Math.sin(a)*rr);}c.closePath();c.fillStyle=GOLD;c.fill();
+  c.beginPath();c.arc(0,0,r*.78,0,7);c.fillStyle=GOLD2;c.fill();c.lineWidth=4;c.strokeStyle="#fff7d6";c.beginPath();c.arc(0,0,r*.7,0,7);c.stroke();
+  c.fillStyle=INK;c.textAlign="center";c.font='800 30px "Baloo 2",sans-serif';c.fillText("★",0,-20);c.font='800 22px Nunito,sans-serif';c.fillText("JOURNEY",0,10);c.font='800 17px Nunito,sans-serif';c.fillText("COMPLETE",0,36);c.restore();}
+ function sun(c,x,y){c.save();c.translate(x,y);c.strokeStyle=GOLD2;c.lineWidth=7;c.lineCap="round";for(let i=0;i<12;i++){const a=i*Math.PI/6;c.beginPath();c.moveTo(Math.cos(a)*46,Math.sin(a)*46);c.lineTo(Math.cos(a)*64,Math.sin(a)*64);c.stroke();}c.beginPath();c.arc(0,0,36,0,7);c.fillStyle=GOLD2;c.fill();c.restore();}
+ async function draw(cv,d){
+  const c=cv.getContext("2d");
+  try{await Promise.all(['800 90px "Baloo 2"','700 40px "Baloo 2"','800 30px Nunito','700 30px Nunito','400 30px Nunito'].map(f=>document.fonts.load(f)));}catch(e){}
+  const pics=await Promise.all(["dasheen","grasshopper","zandoli","kiskadee"].map(f=>loadImg(IMGSRC("fc-"+f))));
+  // paper
+  const g=c.createRadialGradient(W/2,H*.42,100,W/2,H/2,900);g.addColorStop(0,"#fffdf7");g.addColorStop(1,"#f8eed8");c.fillStyle=g;c.fillRect(0,0,W,H);
+  // borders
+  c.strokeStyle=GOLD;c.lineWidth=16;c.strokeRect(28,28,W-56,H-56);c.lineWidth=3;c.strokeRect(54,54,W-108,H-108);
+  c.strokeStyle=PUR;c.lineWidth=2;c.setLineDash([2,10]);c.lineCap="round";c.strokeRect(68,68,W-136,H-136);c.setLineDash([]);
+  // corner dasheen leaves
+  [[1,1],[-1,1],[1,-1],[-1,-1]].forEach(([sx,sy])=>{const x=sx>0?54:W-54,y=sy>0?54:H-54;c.save();c.translate(x,y);c.scale(sx,sy);
+   c.fillStyle=GOLD;c.beginPath();c.moveTo(0,0);c.lineTo(110,0);c.lineTo(110,10);c.quadraticCurveTo(30,14,10,110);c.lineTo(0,110);c.closePath();c.fill();
+   c.strokeStyle=GOLD;c.lineWidth=3;c.beginPath();c.moveTo(30,150);c.quadraticCurveTo(36,36,150,30);c.stroke();
+   c.translate(46,46);c.rotate(Math.PI/4);c.fillStyle=PUR;c.fillRect(-11,-11,22,22);c.fillStyle=GOLD2;c.fillRect(-5,-5,10,10);c.restore();});
+  // sun + ribbon
+  sun(c,W/2,150);
+  c.fillStyle="#53379a";[[-1],[1]].forEach(([s])=>{c.beginPath();c.moveTo(W/2+s*330,232);c.lineTo(W/2+s*400,232);c.lineTo(W/2+s*375,268);c.lineTo(W/2+s*400,304);c.lineTo(W/2+s*330,304);c.closePath();c.fill();});
+  c.fillStyle=PUR;c.beginPath();c.roundRect?c.roundRect(W/2-345,220,690,72,10):c.rect(W/2-345,220,690,72);c.fill();
+  c.fillStyle="#fff";c.textAlign="center";c.font='800 40px "Baloo 2",sans-serif';c.fillText("CERTIFICATE OF ACHIEVEMENT",W/2,270);
+  c.fillStyle="#6b5d7d";c.font='800 26px Nunito,sans-serif';c.fillText("HUMAN AND SOCIAL BIOLOGY  ·  CHRISTMAS 2026",W/2,345);
+  c.fillStyle=INK;c.font='italic 400 32px Nunito,sans-serif';c.fillText("This is to certify that",W/2,415);
+  // name
+  const nm=(d.name||"A Kevin's Lunch finisher").trim();fit(c,nm,'800 $px "Baloo 2",sans-serif',100,W-220);c.fillStyle=INK;c.fillText(nm,W/2,520);
+  c.strokeStyle=GOLD;c.lineWidth=4;c.beginPath();c.moveTo(W/2-300,548);c.lineTo(W/2+300,548);c.stroke();
+  c.fillStyle=GOLD;c.beginPath();c.arc(W/2,548,8,0,7);c.fill();
+  if(d.cls){c.fillStyle=PUR;c.font='800 30px Nunito,sans-serif';c.fillText(d.cls,W/2,592);}
+  // body
+  c.fillStyle=INK;c.font='400 31px Nunito,sans-serif';
+  const n=wrap(c,"has completed Kevin's Lunch: 11 lessons and the bonus day, following one Sunday lunch from sunlight in Grandma's garden all the way into Kevin's cells.",W/2,650,780,44);
+  // food chain strip
+  let y=650+n*44+12;const bw=170,gap=50,x0=W/2-(4*bw+3*gap)/2;
+  pics.forEach((im,i)=>{const x=x0+i*(bw+gap);if(im){const s=Math.min(bw/im.width,130/im.height);c.drawImage(im,x+(bw-im.width*s)/2,y+(130-im.height*s)/2,im.width*s,im.height*s);}
+   if(i<3){const ax=x+bw+6;c.strokeStyle="#5E5672";c.lineWidth=5;c.beginPath();c.moveTo(ax,y+65);c.lineTo(ax+gap-16,y+65);c.stroke();c.fillStyle="#5E5672";c.beginPath();c.moveTo(ax+gap-6,y+65);c.lineTo(ax+gap-20,y+56);c.lineTo(ax+gap-20,y+74);c.closePath();c.fill();}});
+  y+=140;
+  // stats
+  const st=[[d.pts,"points"],[d.lessons,"lessons done"],[d.called,"predictions called"]];const sw=250,sg=30,sx=W/2-(3*sw+2*sg)/2;
+  st.forEach(([v,l],i)=>{const x=sx+i*(sw+sg);c.fillStyle="#fff";c.strokeStyle="#e8dcc0";c.lineWidth=3;c.beginPath();c.roundRect?c.roundRect(x,y,sw,104,18):c.rect(x,y,sw,104);c.fill();c.stroke();
+   c.fillStyle=GRN;c.font='800 48px "Baloo 2",sans-serif';c.fillText(String(v),x+sw/2,y+56);c.fillStyle="#5E5672";c.font='700 22px Nunito,sans-serif';c.fillText(l,x+sw/2,y+88);});
+  c.fillStyle=INK;c.font='700 28px Nunito,sans-serif';c.fillText("Finished on "+(d.fin||""),W/2,y+146);
+  // signature + seal
+  const by=H-158;c.textAlign="center";c.fillStyle=INK;c.font='italic 700 54px "Baloo 2",sans-serif';c.fillText("Mr. Legall",300,by-18);
+  c.strokeStyle=INK;c.lineWidth=2.5;c.beginPath();c.moveTo(150,by);c.lineTo(450,by);c.stroke();c.fillStyle="#5E5672";c.font='700 24px Nunito,sans-serif';c.fillText("Teacher",300,by+34);
+  seal(c,W-280,by-14,74);
+ }
+ window.JOURNEY=window.JOURNEY||{};
+ window.JOURNEY.cert=id=>`<div class="card" id="${id}" style="text-align:center"><h3 style="margin-top:0">Your certificate</h3><canvas width="${W}" height="${H}" hidden></canvas><img alt="Your Kevin's Lunch certificate" style="width:100%;max-width:480px;border-radius:10px;box-shadow:0 6px 20px rgba(33,26,51,.18);display:block;margin:0 auto;min-height:200px;background:#f8eed8"><p style="margin:14px 0 0"><button class="btn gold" data-cs>Save the certificate</button> <button class="btn ghost" data-cp>Print it</button></p><p class="note" style="margin:8px 0 0">On a phone or tablet you can also press and hold the certificate to save it to your photos.</p></div>`;
+ window.JOURNEY.certBind=async(id,d)=>{const box=document.getElementById(id);if(!box)return;const cv=box.querySelector("canvas"),im=box.querySelector("img");
+  await draw(cv,d);let blob=null;try{im.src=cv.toDataURL("image/png");blob=await new Promise(r=>cv.toBlob(r,"image/png"));}catch(e){}
+  const fname="kevins-lunch-certificate.png";
+  box.querySelector("[data-cs]").onclick=async()=>{if(!blob)return;const f=new File([blob],fname,{type:"image/png"});
+   if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:"My Kevin's Lunch certificate"});return;}catch(e){if(e&&e.name==="AbortError")return;}}
+   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=fname;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);};
+  box.querySelector("[data-cp]").onclick=()=>{try{window.print();}catch(e){}};};
+})();
+
 window.LESSONS=[D1,D2,D3,D4,D5,D5B,D6,D7,D8,D9,D10];
 window.BONUS=D11;
 })();
