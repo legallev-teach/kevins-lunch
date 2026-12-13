@@ -1373,6 +1373,58 @@ const PST7=`<div class="card sim" id="pst6"><h3 style="margin-top:0">You are the
 <label style="display:flex;align-items:center;gap:10px;margin-top:10px;font-weight:700;font-size:15px;color:var(--soft)">Drag the swallow <input type="range" id="pstr" min="0" max="100" value="0" style="flex:1;accent-color:#c8325a"></label>
 <div class="info" id="pinfo6"></div>
 <p class="note" style="margin:8px 0 0">Remember the stomach you built: this wall is <b>smooth muscle</b>. It is involuntary, so you can't stop it once you swallow, and it works even when Kevin is upside down.</p></div>`;
+/* Upside-down Kevin (Andrew 13 Dec: "the code for upside down kevin, can you incorporate?").
+   Idea from his handstand peristalsis demo, redrawn in our flat style. HAND7 = card markup, hand7() = animation. */
+const HAND7=`<div class="card sim" id="hand7"><h3 style="margin-top:0">Upside-down Kevin</h3><svg id="hsv7" viewBox="0 0 360 440" role="img" aria-label="Kevin doing a handstand. A ball of food moves UP his oesophagus into his stomach, pushed by a wave of muscle, against gravity." font-family="Nunito,sans-serif" style="display:block;width:100%;max-width:420px;margin:0 auto">
+<defs><marker id="hgr7" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1L9 5L0 9Z" fill="#8a8494"/></marker><marker id="hup7" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1L9 5L0 9Z" fill="#d0103a"/></marker></defs>
+<line x1="20" y1="424" x2="340" y2="424" stroke="#b9b0c9" stroke-width="3" stroke-linecap="round"/>
+<g font-weight="800" font-size="13" text-anchor="middle"><text x="44" y="118" fill="#6b6478">gravity</text><line x1="44" y1="130" x2="44" y2="236" stroke="#8a8494" stroke-width="3" stroke-dasharray="6 5" marker-end="url(#hgr7)"/>
+<text x="104" y="404" fill="#d0103a">food</text><text x="104" y="420" fill="#d0103a">goes UP</text><line x1="104" y1="384" x2="104" y2="262" stroke="#d0103a" stroke-width="3" marker-end="url(#hup7)"/></g>
+<g stroke="#8a5a3a" stroke-linecap="round" fill="none"><path d="M150 414 L156 330" stroke-width="15"/><path d="M210 414 L204 330" stroke-width="15"/><path d="M165 172 L162 60" stroke-width="16"/><path d="M195 172 L198 60" stroke-width="16"/></g>
+<ellipse cx="146" cy="420" rx="13" ry="5" fill="#8a5a3a"/><ellipse cx="214" cy="420" rx="13" ry="5" fill="#8a5a3a"/>
+<rect x="148" y="38" width="28" height="18" rx="8" fill="#c0392b"/><rect x="184" y="38" width="28" height="18" rx="8" fill="#c0392b"/>
+<rect x="146" y="164" width="68" height="42" rx="10" fill="#2c3e8f"/>
+<rect x="144" y="196" width="72" height="142" rx="22" fill="#1b8a50"/>
+<rect x="157" y="206" width="46" height="124" rx="16" fill="#fdf3ea" opacity=".93"/>
+<rect x="172" y="330" width="16" height="22" fill="#8a5a3a"/>
+<circle cx="180" cy="376" r="27" fill="#8a5a3a"/><path d="M153 380 A27 27 0 0 0 207 380 Q194 394 180 390 Q166 394 153 380Z" fill="#2a1c14"/>
+<circle cx="171" cy="374" r="2.6" fill="#211A33"/><circle cx="189" cy="374" r="2.6" fill="#211A33"/><path d="M173 359 Q180 354 187 359" stroke="#3a2418" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+<path id="hsto7" d="M176 266 C160 266 154 250 158 234 C162 218 186 210 199 221 C210 231 205 252 195 260 C189 265 184 266 176 266Z" fill="#f3a9b8" stroke="#c8325a" stroke-width="2.5"/>
+<path id="hfill7" fill="#fde9ee"/><path id="hwl7" fill="none" stroke="#c8325a" stroke-width="2.5"/><path id="hwr7" fill="none" stroke="#c8325a" stroke-width="2.5"/>
+<g id="hring7"></g><ellipse id="hbol7" cx="180" cy="350" rx="6" ry="8" fill="#e6a23c" stroke="#9a5d10" stroke-width="1.5"/>
+<g font-size="13" font-weight="800" fill="#211A33"><line x1="206" y1="238" x2="236" y2="238" stroke="#b9b0c9" stroke-width="2"/><text x="240" y="242">stomach</text>
+<line x1="190" y1="300" x2="236" y2="300" stroke="#b9b0c9" stroke-width="2"/><text x="240" y="298">oesophagus</text><text x="240" y="314" font-size="11.5" fill="#c8325a">a tube of muscle</text>
+<line x1="194" y1="356" x2="236" y2="356" stroke="#b9b0c9" stroke-width="2"/><text x="240" y="360">mouth</text><text x="240" y="376" font-size="11.5" fill="#6b6478">(his head is down)</text></g>
+</svg>
+<p style="margin:10px 0 0;text-align:center"><button class="btn gold" id="hgo7">Swallow again</button> <button class="btn ghost" id="hpa7">Pause</button></p>
+<div class="info" id="hinf7"><b>Watch the red rings</b>The muscle just behind the food squeezes (red rings) and the tube just in front relaxes. That wave pushes the food UP to the stomach, even though gravity is pulling it down.</div>
+<p class="note" style="margin:6px 0 0">Kevin is upside down, so the food has to travel UP to his stomach. Gravity is no help. The muscle does the work.</p></div>`;
+function hand7(){
+  const sv=document.getElementById("hsv7");if(!sv)return;
+  const $=id=>document.getElementById(id),fill=$("hfill7"),wl=$("hwl7"),wr=$("hwr7"),ring=$("hring7"),bol=$("hbol7"),sto=$("hsto7"),go=$("hgo7"),pa=$("hpa7");
+  const CX=180,YS=352,YE=266,YST=246,HW=6.5,DUR=4600;
+  const ss=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
+  const hw=(y,by,w)=>{if(w<.01)return HW;const d=y-by;const c=Math.exp(-((d-15)**2)/242),o=Math.exp(-((d+2)**2)/242);return Math.max(1.8,HW+w*(-4.2*c+3.6*o));};
+  const frame=p=>{let by=YS,sc=1,op=1,w=0,sp=0;
+    if(p<.12){const q=ss(0,.12,p);by=YS-q*8;op=ss(0,.05,p);w=q*.7;}
+    else if(p<.78){const q=(p-.12)/.66,e=q-.015*Math.sin(q*Math.PI*4);by=(YS-8)-e*((YS-8)-YE);w=1;}
+    else if(p<.9){const q=ss(.78,.9,p);by=YE-q*(YE-YST);w=1-q;sc=1-q*.45;op=1-ss(.84,.9,p);sp=Math.sin(q*Math.PI);}
+    else{op=0;}
+    const L=[],R=[];for(let i=0;i<=40;i++){const y=YE+i/40*(YS-YE),h=hw(y,by,w);L.push((CX-h).toFixed(1)+","+y.toFixed(1));R.push((CX+h).toFixed(1)+","+y.toFixed(1));}
+    wl.setAttribute("d","M"+L.join(" L"));wr.setAttribute("d","M"+R.join(" L"));fill.setAttribute("d","M"+L.join(" L")+" L"+R.slice().reverse().join(" L")+"Z");
+    bol.setAttribute("cy",by.toFixed(1));bol.setAttribute("rx",(6*sc).toFixed(1));bol.setAttribute("ry",(8*sc).toFixed(1));bol.setAttribute("opacity",op.toFixed(2));
+    const cy=by+15;ring.innerHTML=(w>.25&&cy<=YS-3&&cy>=YE+5)?[0,6].map((k,j)=>`<ellipse cx="${CX}" cy="${(cy+k).toFixed(1)}" rx="${(hw(cy+k,by,w)+2+j).toFixed(1)}" ry="2.4" fill="none" stroke="${j?"#f08aa0":"#d0103a"}" stroke-width="${j?1.6:2.4}" opacity="${(w*(j?.6:.95)).toFixed(2)}"/>`).join(""):"";
+    sto.setAttribute("transform",sp>.01?`translate(180 240) scale(${(1+sp*.06).toFixed(3)}) translate(-180 -240)`:"");};
+  let p=0,last=null,play=true,vis=false,raf=null;
+  const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const tick=ts=>{raf=null;if(last==null)last=ts;const dt=ts-last;last=ts;if(play&&vis){p=(p+dt/DUR)%1;frame(p);}if(play&&vis)raf=requestAnimationFrame(tick);};
+  const run=()=>{if(!raf&&play&&vis){last=null;raf=requestAnimationFrame(tick);}};
+  const setPlay=v=>{play=v;pa.textContent=v?"Pause":"Play";if(v)run();};
+  go.onclick=()=>{p=0;frame(0);setPlay(true);};pa.onclick=()=>setPlay(!play);
+  if(reduce){play=false;pa.textContent="Play";frame(.45);}else frame(0);
+  if("IntersectionObserver" in window){new IntersectionObserver(es=>{vis=es[0].isIntersecting;run();}).observe(sv);}else{vis=true;run();}
+}
+
 function pst7(){
   const sv=document.getElementById("pstsv");if(!sv)return;
   const TOP=58,BOT=352,CX=150,PK="#f3a9b8",PKD="#c8325a",LUM="#fde9ee",RED="#d0103a",FOOD="#e6a23c",FOODD="#9a5d10";
@@ -2013,7 +2065,7 @@ ${pic("ciliagoblet","Lining of the airway: goblet cells and cilia","In your airw
 <div class="card" data-q="d6c0" data-label="Predict first"></div>
 ${PST7}
 
-<div class="card sim"><svg viewBox="0 0 400 270" role="img" aria-label="Kevin in a handstand: food moving up the oesophagus toward the stomach" font-family="Nunito,sans-serif"><line x1="20" y1="252" x2="380" y2="252" stroke="#b9b0c9" stroke-width="3"/><path d="M96 252 L92 214 M124 252 L128 214" stroke="#8a5a3a" stroke-width="12" stroke-linecap="round"/><circle cx="110" cy="226" r="0" fill="none"/><rect x="82" y="66" width="56" height="128" rx="24" fill="#1b8a50"/><path d="M98 66 L94 14 M122 66 L126 14" stroke="#8a5a3a" stroke-width="13" stroke-linecap="round"/><circle cx="110" cy="206" r="17" fill="#8a5a3a"/><path d="M110 190 V122" stroke="#e58a9a" stroke-width="12" stroke-linecap="round"/><path d="M110 190 V122" stroke="#c9566c" stroke-width="2" stroke-dasharray="3 6"/><ellipse cx="110" cy="104" rx="20" ry="16" fill="#f08aa0" stroke="#a8324f" stroke-width="3"/><ellipse cx="110" cy="160" rx="9" ry="10" fill="#e7b83a"/><path d="M110 142 V132" stroke="#5E5672" stroke-width="3" marker-end="url(#ahup6)"/><defs><marker id="ahup6" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="#5E5672"/></marker></defs><g font-size="13" font-weight="800" fill="#211A33"><text x="150" y="108">stomach</text><text x="150" y="164">food ball (bolus)</text><text x="150" y="210">mouth (head is down)</text><text x="210" y="40" fill="#c92c58">peristalsis: waves of muscle</text><text x="210" y="58" fill="#c92c58">squeeze the food along,</text><text x="210" y="76" fill="#c92c58">even upside down</text></g></svg><p class="note" style="margin:6px 0 0">Kevin is upside down, so the food has to travel UP to his stomach. Gravity is no help. The muscle does the work.</p></div>
+${HAND7}
 </section>
 
 <section class="step" data-t="Teeth" data-s="Understand"><p class="bridge"><b>You just</b> saw muscle push food down the tube. <b>Now:</b> go back to the start. How does the mouth prepare it?</p><h2>The first cut: teeth</h2><p class="big">Digestion starts before you swallow. Breaking food into smaller pieces is <b>mechanical digestion</b>. Tap each type of tooth.</p>
@@ -2082,7 +2134,7 @@ init(K){
   eqBind("eqd6a",EQ_RS);
   sorter(document.getElementById("cells6"),K,"d6c",D6CELLS.map(([n,b,w])=>[n,b,w]),["Use in the stomach wall","Not needed here"],"Smooth muscle to churn, gland cells for acid, mucus cells for protection. Three kinds of specialised cell, one organ.",4);
   /* peristalsis */
-  pst7();
+  pst7();hand7();
   explorer(document.getElementById("jaw6"),D6TEETH);
   labelTask(document.getElementById("tooth6"),K,"d6tl",D6TLAB,"Acid from plaque bacteria (Day 6) dissolves enamel slowly, then dentine faster. Once it reaches the pulp, the nerves feel it.");
   labelTask(document.getElementById("gutl6"),K,"d6gl",D6LAB,"A oesophagus, B stomach, C liver, D pancreas, E ileum, F colon. The gall bladder sits just under the liver.");
