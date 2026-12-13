@@ -173,6 +173,7 @@ main{padding-bottom:40px}
 .form label{font-weight:800;display:grid;gap:4px}
 .form input,.form select{font:18px Nunito,sans-serif;min-height:50px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);padding:8px 12px}
 .note{font-size:16px;color:var(--soft)}
+.linkish{background:none;border:0;padding:4px 2px;color:var(--lime);font-weight:800;text-decoration:underline;font-size:inherit}
 /* sign-in landing (teens: playful, not childish) */
 .lp{position:relative;background:var(--lime);color:#fff;overflow:hidden;padding:clamp(22px,4vw,44px) 0 clamp(60px,7vw,90px)}
 .lp .wrap{position:relative;z-index:1}
@@ -366,12 +367,13 @@ const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"
 const $=id=>document.getElementById(id);
 const pickOne=a=>a[Math.floor(Math.random()*a.length)];
 
-/* ---------- saving: on this phone for now; Firebase goes in cloudSave() ---------- */
+/* ---------- saving: always on this device first, then online through Firebase ---------- */
 let S={};
 try{S=JSON.parse(localStorage.getItem(KEY)||"{}")||{};}catch(e){S={};}
 S.ans=S.ans||{};S.time=S.time||{};S.review=S.review||[];S.done=S.done||{};S.step=S.step||{};
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}cloudSave();}
-function cloudSave(){/* Firebase: write summary() to students/{S.sid} here. It holds the name, class, points and time per lesson, missed questions and problem reports. */}
+function cloudSave(){if(window.KLFB)KLFB.queue();}   /* Firebase (module script at the end of the page) sends progress online a few seconds later */
+function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
 
 const today=()=>(S.teacher&&S.fakeToday)||ymd(new Date());
 const preview=()=>!!(S.teacher&&S.allOpen);
@@ -392,6 +394,8 @@ const reachedEnd=d=>(S.nsteps||{})[d]!=null&&(S.step[d]||0)>=S.nsteps[d]-1;
 function tryDone(d){if(!S.done[d]&&mastered(d)&&reachedEnd(d)){S.done[d]=today();setTimeout(()=>toast("Lesson complete! Well done."),400);}}
 const sabbath=()=>{if(S.teacher&&!S.fakeToday)return false;return parse(today()).getDay()===6&&(S.fakeToday||new Date().getHours()<18);};
 function streak(){let s=0;const t=today();for(const l of L.filter(l=>l.date<=t).reverse()){if(S.done[l.day]&&S.done[l.day]<=l.date)s++;else if(l.date===t)continue;else break;}return s;}
+/* today's study, for students/{id}/dailyLogs/{date}: questions tried, right, seconds (real date, never the teacher's pretend date) */
+const dayLog=()=>{S.daily=S.daily||{};const k=ymd(new Date());return S.daily[k]=S.daily[k]||{q:0,c:0,s:0};};
 const fmtT=s=>s<60?"0 min":Math.round(s/60)+" min";
 function toast(t){const e=$("toast");e.textContent=t;e.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("show"),2600);}
 
@@ -401,6 +405,7 @@ function record(id,day,ok,pts,extra){
   if(S.ans[id])return;
   const before=ptsDay(day);
   S.ans[id]={day,ok,pts:ok?pts:(extra&&extra.part)||0,at:Date.now(),...(extra||{})};
+  if(!/^teach-/.test(id)){const dd=dayLog();dd.q++;if(ok)dd.c++;}
   if(!/^teach-/.test(id)){run=ok?run+1:0;const p=ptsDay(day),M=maxDay(day);if(PRAISE[run])setTimeout(()=>toast(PRAISE[run]||"Keep going!"),900);else if(M&&!isWarm(id)&&before<M/2&&p>=M/2)setTimeout(()=>toast("Halfway through today's points. Keep going!"),900);}
   tryDone(day);
   save();refreshBar();const f=$("finish");if(f&&cur)f.innerHTML=finishHTML(cur);
@@ -560,7 +565,9 @@ function signIn(){
   <label>Your class<span class="fld"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 1 9l11 5 9-4.1V16h2V9z" fill="currentColor"/><path d="M5 12.5V17c2 2 12 2 14 0v-4.5l-7 3.2z" fill="currentColor"/></svg><select id="cl">${CLASSES.map(c=>`<option>${c}</option>`).join("")}<option value="">Other</option></select></span></label>
   <label id="clow" hidden>Type your class<input id="clo" maxlength="20" placeholder="For example 4D"></label>
   <button class="btn go">Let's go <span aria-hidden="true">›</span></button>
-  <p class="note">Your progress is saved on this device.</p></form></div></div></div>`;
+  <p class="note">Your progress saves on this device and goes to Mr. Legall when you're online.</p>
+  <p class="note" style="margin:0">Started on another device and linked Google? <button type="button" class="linkish" id="gin">Continue with Google</button></p></form></div></div></div>`;
+  $("gin").onclick=async()=>{if(!(window.KLFB&&KLFB.ready))return toast("Can't reach the internet right now. Try again in a moment.");const r=await KLFB.googleSignIn();if(r==="cancel")return;if(S.name)route();else toast("No saved progress on that Google account yet. Type your name to start.");};
   $("cl").onchange=()=>{const o=!$("cl").value;$("clow").hidden=!o;$("clo").required=o;if(o)$("clo").focus();};
   $("si").onsubmit=e=>{e.preventDefault();const n=$("nm").value.trim();if(!n)return;const c=$("cl").value||$("clo").value.trim();if(!c)return;S.name=n;S.cls=c;save();route();};
 }
@@ -689,9 +696,9 @@ function hub(){
   const grew=done>(S.leavesSeen||0);
   $("app").innerHTML=`<section class="band hubband"><div class="wrap">${bush(done,grew)}<p class="kick">Hi ${esc(S.name.split(" ")[0])} · ${esc(S.cls)}</p><h1>Kevin's Lunch</h1><p>${st>1?`${st} days in a row. Keep it going!`:done?"Every lesson you finish makes January easier.":"About 40 minutes a day. You can do this."}</p>
   <div class="stats"><div><b>${done} / ${ALL.length}</b><span>lessons done</span></div><div><b>${st}</b><span>day streak</span></div><div><b>${total}</b><span>points</span></div><div><b>${fmtT(time)}</b><span>studied</span></div></div></div></section>
-  <div class="wrap sec"><div id="notebox"></div><div id="prelim"><div class="unrow"><button class="unhide" id="unhide" hidden aria-label="Bring back the cards you swiped away" title="Bring them back!"><i class="zan" aria-hidden="true"></i><span class="ubadge"></span></button></div>${bonusCard()}${todayCard()}</div><p class="note">Each lesson shows the points you earned out of the points it offers. Points come from correct first answers, from making predictions, and from checking your own writing. Questions you miss come back in a later warm-up as a second chance, and warm-up points are bonus points. Finish every step to complete a lesson. Weekends and holidays never break your streak.</p><ol class="route">${stops}${bonusStop()}${journeyStop()}</ol></div>`;
+  <div class="wrap sec"><div id="notebox"></div><div id="gbox"></div><div id="prelim"><div class="unrow"><button class="unhide" id="unhide" hidden aria-label="Bring back the cards you swiped away" title="Bring them back!"><i class="zan" aria-hidden="true"></i><span class="ubadge"></span></button></div>${bonusCard()}${todayCard()}</div><p class="note">Each lesson shows the points you earned out of the points it offers. Points come from correct first answers, from making predictions, and from checking your own writing. Questions you miss come back in a later warm-up as a second chance, and warm-up points are bonus points. Finish every step to complete a lesson. Weekends and holidays never break your streak.</p><ol class="route">${stops}${bonusStop()}${journeyStop()}</ol></div>`;
   if(allDone()&&!S.journeySeen){S.journeySeen=today();save();setTimeout(()=>{location.hash="#journey";},700);}
-  noteCard();prelim();
+  noteCard();gCard();prelim();
   clearTimeout(hub.t);hub.t=setTimeout(()=>{S.seen=seenNow;S.leavesSeen=done;save();},Math.max(1800,600+k*300));
 }
 /* top cards on the path: swipe sideways to put one away; the small button brings them back. A card comes back by itself when its heading changes (a new day, a new state). The overdue bonus reminder cannot be swiped away. */
@@ -764,8 +771,8 @@ function route(){
   document.body.classList.remove("lpon");
   document.documentElement.style.removeProperty("--tone");
   cur=null;teacherBar();
-  if(!S.name)return signIn();
   if(location.hash==="#class"&&S.teacher)return classView();
+  if(!S.name)return signIn();
   if(location.hash==="#journey"&&(allDone()||preview()))return journeyView();
   const gm=location.hash.match(/^#glossary(?:-(\d+))?$/);if(gm)return glossView(gm[1]?+gm[1]:0);
   if(sabbath())return sabbathView();
@@ -789,10 +796,10 @@ const KL_DEMO=()=>{const t=today(),opened=L.filter(l=>l.date<=t&&!l.bonus),mk=(n
   return [mk("Sample Student A","4Ania",n,.86,t,n,[]),mk("Sample Student B","4Ania",Math.max(0,n-1),.71,back(1),0,[2]),mk("Sample Student C","4Ania",Math.max(0,n-3),.55,back(4),0,[1,3]),mk("Sample Student D","4Ania",0,0,"",0,[]),mk("Sample Student E","4Ania",n,.64,t,n,[3])];};
 const NOTEKEY="kl.notes";
 const KLCloud={
-  async students(){return [summary(),...KL_DEMO()];},
-  async sendNote(sid,text){const all=JSON.parse(localStorage.getItem(NOTEKEY)||"{}");(all[sid]=all[sid]||[]).push({id:Date.now().toString(36),text,at:new Date().toISOString(),read:""});localStorage.setItem(NOTEKEY,JSON.stringify(all));},
-  async notesFor(sid){return (JSON.parse(localStorage.getItem(NOTEKEY)||"{}")[sid])||[];},
-  async markRead(sid,id){const all=JSON.parse(localStorage.getItem(NOTEKEY)||"{}");(all[sid]||[]).forEach(n=>{if(n.id===id)n.read=new Date().toISOString();});localStorage.setItem(NOTEKEY,JSON.stringify(all));}
+  async students(){if(window.KLFB&&KLFB.ready){const r=await KLFB.students();if(r)return r;}return {list:[summary(),...KL_DEMO()],live:false};},
+  async sendNote(sid,text){if(window.KLFB&&KLFB.ready&&!/^demo-/.test(sid))return KLFB.sendNote(sid,text);const all=JSON.parse(localStorage.getItem(NOTEKEY)||"{}");(all[sid]=all[sid]||[]).push({id:Date.now().toString(36),text,at:new Date().toISOString(),read:""});localStorage.setItem(NOTEKEY,JSON.stringify(all));},
+  async notesFor(sid){if(window.KLFB&&KLFB.ready&&!/^demo-/.test(sid)){const r=await KLFB.notesFor(sid);if(r)return r;}return (JSON.parse(localStorage.getItem(NOTEKEY)||"{}")[sid])||[];},
+  async markRead(sid,id){if(window.KLFB&&KLFB.ready)return KLFB.markRead(sid,id);const all=JSON.parse(localStorage.getItem(NOTEKEY)||"{}");(all[sid]||[]).forEach(n=>{if(n.id===id)n.read=new Date().toISOString();});localStorage.setItem(NOTEKEY,JSON.stringify(all));}
 };
 /* student side: unread notes from Mr. Legall sit at the top of the route */
 async function noteCard(){const box=$("notebox");if(!box)return;const ns=(await KLCloud.notesFor(S.sid)).filter(n=>!n.read);
@@ -808,7 +815,7 @@ function judge(s){const t=today(),due=L.filter(l=>!l.bonus&&l.date<=t),doneN=due
   if(lastDone)praise.push(`you finished Day ${lastDone.day}, ${lastDone.title}`);if(s.streak>=2)praise.push(`you are on a ${s.streak}-day streak`);if(pc>=75&&doneN)praise.push(`you earned ${pc}% of the points so far`);if(s.cleared)praise.push(`you went back and got ${s.cleared} missed question${s.cleared>1?"s":""} right`);
   if(behind>=1)praise.push(`Day ${due.find(l=>!(s.days[l.day]&&s.days[l.day].done)).day} is waiting for you`);
   return {due,doneN,behind,gap,pc,time,flags,praise,need:flags.some(f=>f[1]==="bad")};}
-async function classView(){cur=null;refreshBar();const list=await KLCloud.students(),t=today(),due=L.filter(l=>!l.bonus&&l.date<=t);
+async function classView(){cur=null;refreshBar();const res=await KLCloud.students();if(res.denied)return teacherGate();const list=res.list,live=res.live,t=today(),due=L.filter(l=>!l.bonus&&l.date<=t);
   const J=list.map(s=>({s,j:judge(s)}));const todayL=L.find(l=>l.date===t);
   const active=J.filter(x=>x.s.last===t).length,nudge=J.filter(x=>x.j.need).length,avg=J.length?(J.reduce((a,x)=>a+x.j.doneN,0)/J.length).toFixed(1):0;
   const row=({s,j})=>`<tr data-sid="${esc(s.sid)}" tabindex="0"><th>${esc(s.name)}${s.you?' <span class="tag">you, this device</span>':""}${s.demo?' <span class="tag">sample</span>':""}<br><small>${esc(s.cls)}</small></th>
@@ -816,10 +823,11 @@ async function classView(){cur=null;refreshBar();const list=await KLCloud.studen
     <td>${j.doneN?j.pc+"%":"–"}</td><td>${s.streak}</td><td>${s.last?short(s.last):"never"}</td><td>${fmtT(j.time)}</td><td>${j.flags.map(([f,c])=>`<span class="flag ${c}">${f}</span>`).join(" ")||"–"}</td></tr>`;
   $("app").innerHTML=`<section class="band"><div class="wrap"><p class="kick">Teacher · ${nice(t)}</p><h1>Class dashboard</h1><p>${todayL?`Today is Day ${todayL.day}: ${esc(todayL.title)}.`:"No lesson today."} Tap a student to see more and send them a note.</p>
   <div class="stats"><div><b>${active} / ${J.length}</b><span>opened it today</span></div><div><b>${avg}</b><span>lessons done (average)</span></div><div><b>${due.length}</b><span>lessons open so far</span></div><div><b>${nudge}</b><span>need a nudge</span></div></div></div></section>
-  <div class="wrap sec"><div class="info" style="margin-bottom:14px"><b>Preview until Firebase is connected</b>Right now this page can only see progress saved on this device: your own test run (marked "you, this device") and five sample students to show how it will look. Once Firebase is set up, every student's real progress appears here instead, and notes you send reach their devices.</div>
+  <div class="wrap sec">${live?`<p class="note" style="margin-top:0">Live from Firebase: every student who has signed in. ${esc(KLFB.who())} · <button class="linkish" id="tOut">Sign out of Google on this device</button></p>`:`<div class="info" style="margin-bottom:14px"><b>Offline preview</b>Right now this page can only see progress saved on this device: your own test run (marked "you, this device") and five sample students to show how it will look. When this device can reach Firebase, every student's real progress appears here instead.</div>`}
   <div style="overflow-x:auto"><table class="tbl dash"><tr><th>Student</th><th>Lessons</th><th>Score</th><th>Streak</th><th>Last seen</th><th>Time</th><th>Notes for you</th></tr>${J.sort((a,b)=>(b.j.need-a.j.need)||(a.s.name>b.s.name?1:-1)).map(row).join("")}</table></div>
   <p class="note">Dots: <i class="dk y"></i> done · <i class="dk p"></i> started · <i class="dk n"></i> not started, one per lesson open so far. Students who need a nudge are listed first.</p>
   <div id="sdetail"></div><p><a class="btn ghost" href="#">Back to the route</a></p></div>`;
+  if($("tOut"))$("tOut").onclick=async()=>{await KLFB.signOut();location.hash="";route();};
   $("app").querySelectorAll("tr[data-sid]").forEach(tr=>{const go=()=>detail(J.find(x=>x.s.sid===tr.dataset.sid));tr.onclick=go;tr.onkeydown=e=>{if(e.key==="Enter")go();};});}
 async function detail({s,j}){const box=$("sdetail"),notes=await KLCloud.notesFor(s.sid);
   box.innerHTML=`<div class="card" style="margin-top:16px"><h2 style="margin-top:0">${esc(s.name)} <small style="font-size:15px;color:var(--soft)">${esc(s.cls)}</small></h2>
@@ -829,10 +837,29 @@ async function detail({s,j}){const box=$("sdetail"),notes=await KLCloud.notesFor
   <div class="btnrow" id="chips">${j.praise.map(p=>`<button class="btn ghost" type="button">${esc(p)}</button>`).join("")||'<span class="note">Nothing yet: they have not started.</span>'}</div>
   <textarea id="ntxt" rows="3" style="width:100%;margin-top:10px;font:inherit;font-size:17px;padding:10px;border-radius:12px;border:2px solid var(--line)" placeholder="Write your note in your own words…"></textarea>
   <p><button class="btn gold" id="nsend">Send note</button></p>
-  <h3>Notes sent</h3>${notes.length?`<ul>${notes.slice().reverse().map(n=>`<li>${esc(n.text)} <small>(${short(n.at.slice(0,10))}${n.read?", read "+short(n.read.slice(0,10)):", not read yet"})</small></li>`).join("")}</ul>`:"<p>None yet.</p>"}</div>`;
+  <h3>Notes sent</h3>${notes.length?`<ul>${notes.slice().reverse().map(n=>`<li>${esc(n.text)} <small>(${short(n.at.slice(0,10))}${n.read?", read "+short(n.read.slice(0,10)):", not read yet"})</small></li>`).join("")}</ul>`:"<p>None yet.</p>"}
+  ${!s.demo&&window.KLFB&&KLFB.ready?`<p style="margin-top:22px"><button class="btn ghost" id="sDel">Remove ${esc(s.name.split(" ")[0])} from the class list</button></p><p class="note">For test runs or someone who isn't in your classes. If they open Kevin's Lunch again, they reappear.</p>`:""}</div>`;
+  if($("sDel"))$("sDel").onclick=async()=>{const b=$("sDel");if(!b.dataset.sure){b.dataset.sure=1;b.textContent="Tap again to remove "+s.name;return;}await KLFB.removeStudent(s.sid);toast("Removed.");classView();};
   box.querySelectorAll("#chips .btn").forEach(b=>b.onclick=()=>{const ta=$("ntxt"),add=b.textContent;ta.value=(ta.value?ta.value.trim()+" ":"")+add.charAt(0).toUpperCase()+add.slice(1)+".";ta.focus();});
-  $("nsend").onclick=async()=>{const v=$("ntxt").value.trim();if(!v)return toast("Write the note first.");await KLCloud.sendNote(s.sid,v);toast(s.you?"Sent. Go back to the route to see it as a student would.":"Sent (sample student: it stays on this device).");detail({s,j});};
+  $("nsend").onclick=async()=>{const v=$("ntxt").value.trim();if(!v)return toast("Write the note first.");await KLCloud.sendNote(s.sid,v);toast(s.you?"Sent. Go back to the route to see it as a student would.":s.demo?"Sent (sample student: it stays on this device).":"Sent. "+s.name.split(" ")[0]+" sees it next time they open Kevin's Lunch.");detail({s,j});};
   box.scrollIntoView({behavior:"smooth",block:"start"});}
+/* the class dashboard needs Mr. Legall signed in with his Google account: the Firebase rules only let that Gmail read every student */
+function teacherGate(){cur=null;refreshBar();
+  $("app").innerHTML=`<section class="band"><div class="wrap"><p class="kick">Teacher</p><h1>Class dashboard</h1><p>To see every student's progress, sign in with your teacher Google account.</p></div></section>
+  <div class="wrap sec"><div class="card"><p>Use the Gmail address that is in the Firebase rules. Students can't open this page: Firebase refuses anyone else.</p>
+  <p class="note">On this device, your own test progress moves to your Google account. Don't do this on a student's device.</p>
+  <p><button class="btn" id="tG">Sign in with Google</button> <a class="btn ghost" href="#">Back</a></p><p id="tGmsg" class="note"></p></div></div>`;
+  $("tG").onclick=async()=>{if(!(window.KLFB&&KLFB.ready))return $("tGmsg").textContent="Can't reach Firebase right now. Check the internet connection and try again.";
+    const r=await KLFB.googleSignIn();if(r==="cancel")return;if(r&&r!=="ok")return $("tGmsg").textContent=r;const res=await KLCloud.students();if(res.denied)return $("tGmsg").textContent="That Google account is not the teacher account in the Firebase rules. Tap Sign in again and choose the right Gmail.";classView();};}
+/* encourage each student to link THEIR OWN Google account, so progress follows them to another device (Andrew, 13 Dec) */
+function gCard(){const box=$("gbox");if(!box)return;const t=ymd(new Date());
+  if(!(window.KLFB&&KLFB.ready)||!KLFB.anon()||!Object.keys(S.done||{}).length||S.gSkip||(S.gLater&&S.gLater>t)){box.innerHTML="";return;}
+  box.innerHTML=`<div class="card"><h3>Keep your progress safe</h3><p>Link <b>your own</b> Google account (your Gmail). Then, if this device breaks or you use another one, you sign in with Google and carry on where you left off.</p>
+  <p class="note">Can't remember your Gmail password, or will you only ever use this device? Then skip this. Your progress still saves, and Mr. Legall still sees it.</p>
+  <div class="btnrow"><button class="btn" id="gL">Link my Google account</button><button class="btn ghost" id="gN">Not now</button><button class="btn ghost" id="gS">Skip, I'll use this device</button></div></div>`;
+  $("gL").onclick=async()=>{const r=await KLFB.linkGoogle();if(r==="linked")toast("Linked! You can now sign in with Google on any device.");else if(r==="switched")toast("Welcome back! Your saved progress is loaded.");else if(r&&r!=="cancel")toast(r);gCard();};
+  $("gN").onclick=()=>{S.gLater=ymd(new Date(Date.now()+3*864e5));save();gCard();};
+  $("gS").onclick=()=>{S.gSkip=1;save();gCard();toast("No problem. Your progress saves on this device.");};}
 /* ---------- teacher controls ---------- */
 function teacherBar(){
   $("tBtn").textContent=S.teacher?"Leave teacher mode":"Teacher";
@@ -865,11 +892,195 @@ $("tBtn").onclick=()=>{
   const go=()=>{const h=sha256($("tIn").value.trim().toUpperCase());if(h===TEACHER_HASH){S.teacher=true;S.allOpen=true;save();$("tForm").innerHTML="";route();}else{$("tIn").value="";$("tIn").placeholder="Wrong code";}};
   $("tGo").onclick=go;$("tIn").onkeydown=e=>{if(e.key==="Enter")go();};$("tIn").focus();
 };
+/* bridge for the Firebase module below */
+window.KL={get S(){return S;},replaceS(n){for(const k of Object.keys(S))delete S[k];Object.assign(S,n);S.ans=S.ans||{};S.time=S.time||{};S.review=S.review||[];S.done=S.done||{};S.step=S.step||{};saveLocal();},
+  summary,streak,saveLocal,route,toast,ymd,onHub:()=>!!$("notebox"),refreshHub(){noteCard();gCard();}};
 window.addEventListener("hashchange",route);
-setInterval(()=>{if(cur&&document.visibilityState==="visible"){S.time[cur.day]=(S.time[cur.day]||0)+5;if(S.time[cur.day]%30===0)save();}},5000);
+setInterval(()=>{if(cur&&document.visibilityState==="visible"){S.time[cur.day]=(S.time[cur.day]||0)+5;dayLog().s+=5;if(S.time[cur.day]%30===0)save();}},5000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")save();});
 route();
 }
+</script>
+<script type="module">
+/* ---------- Firebase: sign-in and online saving ----------
+   What this does, in order:
+   1. Loads Firebase from Google's CDN. If that fails (no internet), the app keeps working and saving on this device only.
+   2. Signs the student in anonymously: a private ID with no password, remembered on this device.
+   3. Saves progress to students/{that ID}, and today's study to students/{ID}/dailyLogs/{YYYY-MM-DD}.
+   4. Lets a student link their own Google account, and lets Mr. Legall sign in with Google to see the class.
+   The Firebase security rules (in the Firebase console) decide who can read or change what. */
+const firebaseConfig = {                       /* from Firebase console > Project settings > Your apps. Safe to be public: the rules protect the data. */
+  apiKey: "AIzaSyCl5Yjy6bu6IQbD1Q61bc-KEVal6mH28Y8",
+  authDomain: "kevins-lunch.firebaseapp.com",
+  projectId: "kevins-lunch",
+  storageBucket: "kevins-lunch.firebasestorage.app",
+  messagingSenderId: "14655710701",
+  appId: "1:14655710701:web:3c02980e09fc781e9bb3e4"
+};
+const SDK = "https://www.gstatic.com/firebasejs/13.5.0/";
+const TOOL = "kevins-lunch";                    /* name of this tool in dailyLogs.toolsUsed */
+const KL = window.KL;
+let A, F, auth, db, user = null, firstPush = true, timer = 0, adopting = null;
+const KLFB = window.KLFB = {
+  ready: false,
+  anon: () => !!(user && user.isAnonymous),
+  who: () => user ? (user.isAnonymous ? "Signed in anonymously" : "Signed in as " + (user.email || "Google user")) : "Not signed in",
+  queue() { clearTimeout(timer); timer = setTimeout(push, 4000); },
+  flush() { clearTimeout(timer); return push(); },
+  students, sendNote, notesFor, markRead, linkGoogle, googleSignIn, signOut,
+  async removeStudent(sid) { try { await F.deleteDoc(F.doc(db, "students", sid)); } catch (e) { console.warn(e); } }
+};
+
+/* fields kept only on this device (teacher tools) */
+const LOCAL_ONLY = ["teacher", "fakeToday", "allOpen", "sid"];
+const cloudState = S => { const o = {}; for (const k in S) if (!LOCAL_ONLY.includes(k)) o[k] = S[k]; return o; };
+
+/* combine progress from this device (a) and from the account online (b): nothing a student earned is lost */
+function merge(a, b) {
+  const o = { ...b };
+  for (const k in a) {
+    const x = a[k], y = b[k];
+    if (y === undefined || y === null || y === "") o[k] = x;
+    else if (Array.isArray(x) && Array.isArray(y)) o[k] = [...new Set([...y.map(v => JSON.stringify(v)), ...x.map(v => JSON.stringify(v))])].map(v => JSON.parse(v));
+    else if (x && typeof x === "object" && y && typeof y === "object") o[k] = mergeMap(x, y, k);
+    else if (typeof x === "number" && typeof y === "number") o[k] = Math.max(x, y);
+    else if (x !== undefined && x !== "" && x !== null) o[k] = x;
+  }
+  return o;
+}
+function mergeMap(x, y, key) {
+  const o = { ...y };
+  for (const k in x) {
+    const a = x[k], b = y[k];
+    if (b === undefined) o[k] = a;
+    else if (key === "done") o[k] = a && b ? (a < b ? a : b) : (a || b);          /* the earlier finishing date */
+    else if (typeof a === "number" && typeof b === "number") o[k] = Math.max(a, b);
+    else if (a && b && typeof a === "object" && typeof b === "object" && !Array.isArray(a)) o[k] = key === "ans" ? b : mergeMap(a, b, "");
+  }
+  return o;
+}
+
+async function boot() {
+  try {
+    const [app, au, fs] = await Promise.all([import(SDK + "firebase-app.js"), import(SDK + "firebase-auth.js"), import(SDK + "firebase-firestore.js")]);
+    A = au; F = fs;
+    const fbApp = app.initializeApp(firebaseConfig);
+    auth = A.getAuth(fbApp);
+    try { db = F.initializeFirestore(fbApp, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); }
+    catch (e) { db = F.getFirestore(fbApp); }                                    /* older browsers: no offline cache */
+  } catch (e) { console.warn("Firebase could not load; progress stays on this device for now.", e); return; }
+  A.onAuthStateChanged(auth, async u => {
+    if (!u) { try { await A.signInAnonymously(auth); } catch (e) { console.warn("Anonymous sign-in failed", e); } return; }
+    user = u;
+    adopting = adopt(u); await adopting; adopting = null;
+    KLFB.ready = true;
+    push();
+    if (KL.onHub()) KL.refreshHub();
+  });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") KLFB.flush(); });
+}
+
+/* when the signed-in account changes (first visit, Google sign-in on a new device), bring its saved progress here */
+async function adopt(u) {
+  const S = KL.S;
+  if (S.sid === u.uid) return;
+  let cloud = null;
+  try { const snap = await F.getDoc(F.doc(db, "students", u.uid)); if (snap.exists() && snap.data().state) cloud = JSON.parse(snap.data().state); }
+  catch (e) { console.warn("Could not read saved progress", e); }
+  const keep = { teacher: S.teacher, fakeToday: S.fakeToday, allOpen: S.allOpen };
+  const next = cloud ? merge(cloudState(S), cloud) : cloudState(S);
+  KL.replaceS({ ...next, ...keep, sid: u.uid });
+  firstPush = true;
+}
+
+/* send progress online: one record per student + one log per day (counts only go up, by what is new since the last send) */
+async function push() {
+  if (!KLFB.ready || !user || adopting) return;
+  const S = KL.S;
+  if (!S.name) return;                                                          /* nothing to save before the student gives their name */
+  const uid = user.uid, batch = F.writeBatch(db), now = F.serverTimestamp();
+  S.dsync = S.dsync || {};
+  for (const [date, d] of Object.entries(S.daily || {})) {
+    const was = S.dsync[date] || { q: 0, c: 0, s: 0 };
+    const dq = d.q - was.q, dc = d.c - was.c, dm = Math.floor(d.s / 60) - Math.floor(was.s / 60);
+    if (dq <= 0 && dc <= 0 && dm <= 0 && S.dsync[date]) continue;
+    batch.set(F.doc(db, "students", uid, "dailyLogs", date), {
+      date, minutesStudied: F.increment(Math.max(0, dm)), questionsAttempted: F.increment(Math.max(0, dq)),
+      questionsCorrect: F.increment(Math.max(0, dc)), toolsUsed: F.arrayUnion(TOOL), lastUpdated: now
+    }, { merge: true });
+    S.dsync[date] = { ...d };
+  }
+  const sum = KL.summary(); delete sum.you; delete sum.sid;
+  const rec = {
+    displayName: String(S.name).slice(0, 40), classGroup: String(S.cls || "").slice(0, 20),
+    currentStreak: KL.streak(), lastActiveDate: KL.ymd(new Date()), updatedAt: now,
+    summary: sum, state: JSON.stringify(cloudState(S))
+  };
+  if (firstPush) rec.totalSessions = F.increment(1);
+  batch.set(F.doc(db, "students", uid), rec, { merge: true });
+  KL.saveLocal();
+  firstPush = false;
+  try { await batch.commit(); } catch (e) { console.warn("Online save failed; it stays on this device", e); }
+}
+
+/* ---- teacher: whole class (only works for the Gmail named in the Firebase rules) ---- */
+async function students() {
+  try {
+    const qs = await F.getDocs(F.collection(db, "students"));
+    const list = qs.docs.map(d => {
+      const x = d.data(), s = x.summary || {};
+      return { days: {}, missed: [], streak: 0, last: "", cleared: 0, reports: 0, ...s, sid: d.id, name: x.displayName || "(no name)", cls: x.classGroup || "", you: d.id === user.uid };
+    });
+    return { list, live: true };
+  } catch (e) {
+    if (e && e.code === "permission-denied") return { denied: true };
+    console.warn("Could not load the class", e); return null;
+  }
+}
+async function sendNote(sid, text) {
+  await F.addDoc(F.collection(db, "students", sid, "notes"), { text: String(text).slice(0, 2000), at: new Date().toISOString(), readAt: "" });
+}
+async function notesFor(sid) {
+  try {
+    const qs = await F.getDocs(F.collection(db, "students", sid, "notes"));
+    return qs.docs.map(d => ({ id: d.id, text: d.data().text, at: d.data().at, read: d.data().readAt || "" })).sort((a, b) => a.at < b.at ? -1 : 1);
+  } catch (e) { console.warn("Could not load notes", e); return null; }
+}
+async function markRead(sid, id) {
+  try { await F.updateDoc(F.doc(db, "students", sid, "notes", id), { readAt: new Date().toISOString() }); } catch (e) { console.warn(e); }
+}
+
+/* ---- Google: students link their own account; Mr. Legall signs in ---- */
+const provider = () => { const p = new A.GoogleAuthProvider(); p.setCustomParameters({ prompt: "select_account" }); return p; };
+const friendly = e => {
+  const c = e && e.code || "";
+  if (c === "auth/popup-closed-by-user" || c === "auth/cancelled-popup-request" || c === "auth/user-cancelled") return "cancel";
+  if (c === "auth/popup-blocked") return "Your browser blocked the Google window. Allow pop-ups for this site, then try again.";
+  if (c === "auth/network-request-failed") return "No internet connection. Try again when you're online.";
+  if (c === "auth/unauthorized-domain") return "Google sign-in isn't allowed on this web address yet. Tell Mr. Legall.";
+  console.warn(e); return "Google sign-in didn't work. Try again later.";
+};
+async function linkGoogle() {
+  await KLFB.flush();
+  try { await A.linkWithPopup(auth.currentUser, provider()); user = auth.currentUser; return "linked"; }
+  catch (e) {
+    if (e && e.code === "auth/credential-already-in-use") {
+      /* this Google account is already linked (for example on another device): switch to it and combine the progress */
+      const cred = A.GoogleAuthProvider.credentialFromError(e);
+      try { await A.signInWithCredential(auth, cred); await waitAdopt(); return "switched"; } catch (e2) { return friendly(e2); }
+    }
+    return friendly(e);
+  }
+}
+async function googleSignIn() {
+  await KLFB.flush();
+  try { await A.signInWithPopup(auth, provider()); await waitAdopt(); return "ok"; } catch (e) { return friendly(e); }
+}
+async function signOut() { await KLFB.flush(); await A.signOut(auth); await waitAdopt(); }
+/* wait until the new account's progress has been brought onto this device */
+async function waitAdopt() { for (let i = 0; i < 50; i++) { await new Promise(r => setTimeout(r, 100)); if (!adopting && user && KL.S.sid === user.uid) return; } }
+
+boot();
 </script>
 </body>
 </html>

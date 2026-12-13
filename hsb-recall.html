@@ -179,13 +179,13 @@ footer{padding:20px 0 40px;font-size:16px;color:var(--soft);text-align:center}
    While apiKey still starts with "PASTE", the tool runs in Local mode:
    everything works and is saved on the phone, nothing is uploaded.
    ===================================================================== */
-const firebaseConfig = {
-  apiKey: "PASTE_YOUR_API_KEY",
-  authDomain: "PASTE_YOUR_PROJECT.firebaseapp.com",
-  projectId: "PASTE_YOUR_PROJECT_ID",
-  storageBucket: "PASTE_YOUR_PROJECT.appspot.com",
-  messagingSenderId: "PASTE_SENDER_ID",
-  appId: "PASTE_APP_ID"
+const firebaseConfig = {   /* same Firebase project as Kevin's Lunch; safe to be public (the security rules protect the data) */
+  apiKey: "AIzaSyCl5Yjy6bu6IQbD1Q61bc-KEVal6mH28Y8",
+  authDomain: "kevins-lunch.firebaseapp.com",
+  projectId: "kevins-lunch",
+  storageBucket: "kevins-lunch.firebasestorage.app",
+  messagingSenderId: "14655710701",
+  appId: "1:14655710701:web:3c02980e09fc781e9bb3e4"
 };
 
 /* =====================================================================
@@ -197,7 +197,7 @@ const firebaseConfig = {
    - Streak: consecutive school days with any activity. Weekends and the
      holidays in SUITE_BREAKS never break a streak.
    ===================================================================== */
-const SUITE_FB_VERSION = "10.14.1";
+const SUITE_FB_VERSION = "13.5.0";
 const SUITE_BREAKS = {"2026-12-24":"Christmas Eve","2026-12-25":"Christmas Day","2026-12-26":"Boxing Day","2026-12-31":"Old Year's Day","2027-01-01":"New Year's Day"};
 const Suite = (() => {
   const K = "studySuite.";
@@ -301,8 +301,8 @@ const Suite = (() => {
       }
       b.set(doc(fb.db, "students", fb.uid), {
         displayName: profile.displayName, classGroup: profile.classGroup || "",
-        totalSessions: increment(snap.sessions), currentStreak: streak.currentStreak,
-        lastActiveDate: streak.lastActiveDate, updatedAt: serverTimestamp()
+        totalSessions: increment(snap.sessions),
+        lastActiveDate: streak.lastActiveDate, updatedAt: serverTimestamp()   /* currentStreak is Kevin's Lunch's: HSB Recall keeps no streak online */
       }, {merge: true});
       await Promise.race([b.commit(), new Promise((_, r) => setTimeout(() => r(new Error("timeout")), 10000))]);
       for (const d of days) {
