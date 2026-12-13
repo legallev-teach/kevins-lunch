@@ -2031,12 +2031,8 @@ const D6FOLLOW={
  p:["Chicken (protein)",[["mouth","Mouth","Chewed into small pieces. No chemical digestion of protein in the mouth."],["stom","Stomach","<b>Hydrochloric acid</b> kills bacteria and gives pepsin the pH it needs. <b>Pepsin</b> breaks protein into shorter chains called peptides."],["duo","Duodenum","<b>Trypsin</b> from the pancreas breaks more protein into peptides."],["ileum","Ileum","<b>Peptidase</b> from the ileum wall splits peptides into amino acids, which are absorbed into the blood."]]],
  f:["Zaboca (fat)",[["mouth","Mouth","Chewed and mixed with saliva. No fat digestion yet."],["stom","Stomach","Churned into a creamy mixture. Fat floats in big drops."],["duo","Duodenum","<b>Bile</b> breaks the big drops into tiny droplets (emulsifies them), giving a far bigger surface area. <b>Pancreatic lipase</b> splits lipids into fatty acids and glycerol."],["ileum","Ileum","Fatty acids and glycerol are absorbed into the <b>lacteal</b> (a lymph vessel) inside each villus."]]]
 };
-const D6VIL=`<svg viewBox="0 0 360 300" role="img" aria-label="A villus with labels A to D">
-<path d="M110 300 V90 C110 30 250 30 250 90 V300" fill="#ffe1d2" stroke="#c92c58" stroke-width="4"/>
-${Array.from({length:22},(_,i)=>{const t=i/21,y=i<11?296-i*20:96+(i-11)*20,x=i<11?110:250;return i<11?`<path d="M${x} ${y} h-8 M${x} ${y-6} h-8" stroke="#c92c58" stroke-width="2"/>`:`<path d="M${x} ${y} h8 M${x} ${y+6} h8" stroke="#c92c58" stroke-width="2"/>`;}).join("")}
-<path d="M138 300 V100 C138 70 222 70 222 100 V300" fill="none" stroke="#d6202f" stroke-width="5"/><path d="M150 300 V110 M210 300 V110 M150 170 H210 M150 230 H210 M150 130 H210" stroke="#d6202f" stroke-width="3"/>
-<path d="M180 300 V110" stroke="#f2e6a8" stroke-width="16"/><path d="M180 300 V110" stroke="#c8b24a" stroke-width="2"/>
-${letters([["A",40,200,108,200],["B",320,160,214,160],["C",320,240,186,240],["D",40,120,104,120]])}</svg>`;
+const D6VIL=(()=>{const st=TSTOP.villus;let h=st.draw(2,"v6l").replace(/<text[^>]*>lacteal[^<]*<\/text>/g,"").replace(/<line[^>]*stroke="#3d5e10"[^>]*\/>/g,"");
+ return `<svg viewBox="0 0 360 300" role="img" aria-label="A villus with labels A to D">${h}`+letters([["A",30,190,110,190],["B",30,120,146,120],["C",330,250,180,250],["D",330,30,234,40]])+"</svg>";})();
 const D6VILLAB=[["A","Epithelium, one cell thick"],["B","Blood capillaries"],["C","Lacteal"],["D","Microvilli"]];
 const D6JAW=`<svg viewBox="0 0 360 230" role="img" aria-label="Teeth of the upper jaw">
 <path d="M40 220 C40 80 100 20 180 20 C260 20 320 80 320 220" fill="none" stroke="#f2b8b8" stroke-width="40"/>
