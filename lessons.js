@@ -1911,6 +1911,8 @@ const TRIPCSS=`<style>
 @keyframes tpseg{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}.tp-seg{animation:tpseg 1s ease-in-out infinite}
 @keyframes tpglow{0%,100%{opacity:1}50%{opacity:.55}}.tp-glow{animation:tpglow .8s ease-in-out infinite}
 .tp-mv{transition:transform .5s ease-in-out}
+.trip .tp-qpill{display:inline-flex;align-items:center;gap:6px;border:2px solid var(--line);background:#fff8e6;border-radius:999px;padding:5px 12px;margin:0 0 8px;font:800 13px Nunito,sans-serif;color:var(--ink);cursor:pointer;min-height:36px}
+.trip .tp-qpill .ck{display:inline-block;width:20px;height:20px;line-height:20px;border-radius:50%;background:var(--ok);color:#fff;text-align:center;font-size:12px}
 @media (prefers-reduced-motion:reduce){.trip *{animation:none!important}}
 </style>`;
 const TRIP=(id,keys,qmap={},opt={})=>`${TRIPCSS}<div class="trip" id="${id}"><div class="tp-rt"${keys.length<2?" hidden":""}>${keys.map((k,i)=>`<button class="tp-chip${i?"":" on"}" data-i="${i}"><b>${i+1}</b>${TSTOP[k].n}</button>`).join("")}</div>${keys.map((k,i)=>`<div class="tp-panel" data-i="${i}"${i?" hidden":""}><h3>${keys.length>1?`Stop ${i+1}: `:""}${TSTOP[k].t}</h3>${qmap[k]?`<div class="card" data-q="${qmap[k]}" data-label="Predict first"></div>`:""}<div class="card sim"><svg viewBox="${TSTOP[k].vb}" class="tp-svg" role="img" aria-label="${TSTOP[k].t}"></svg><div class="info"></div><div class="btnrow"></div></div></div>`).join("")}</div>`;
@@ -1957,6 +1959,18 @@ function tripCell(panel,P,opt,onDone,nextBtn){
   btn(".tp-r").onclick=()=>{if(!busy)reset();};
   reset();
 }
+/* Andrew 13 Dec: once the predict question at a stop is answered, fold it into a small pill so the animation sits right under the stop chips; tap the pill to reopen it */
+function tripFold(p){
+  const qc=p.querySelector(".card[data-q]");if(!qc)return;
+  const pill=document.createElement("button");pill.type="button";pill.className="tp-qpill";pill.hidden=true;qc.before(pill);
+  const label=()=>{pill.innerHTML=qc.hidden?`<span class="ck">✓</span>Your prediction · tap to see it again`:`Hide my prediction ▲`;};
+  pill.onclick=()=>{qc.hidden=!qc.hidden;label();};
+  const answered=()=>{const w=qc.querySelector(".why");return w&&!w.hidden;};
+  const fold=jump=>{qc.hidden=true;pill.hidden=false;label();if(jump){const sv=p.querySelector(".sim");if(sv)sv.scrollIntoView({block:"nearest",behavior:"smooth"});}};
+  if(answered())return fold(false);
+  const mo=new MutationObserver(()=>{if(answered()){mo.disconnect();setTimeout(()=>fold(true),2500);}});
+  mo.observe(qc,{subtree:true,childList:true,attributes:true,attributeFilter:["hidden"]});
+}
 function tripBind(id,keys,opt={}){
   const root=document.getElementById(id);if(!root)return;
   const chips=[...root.querySelectorAll(".tp-chip")],panels=[...root.querySelectorAll(".tp-panel")];
@@ -1964,8 +1978,9 @@ function tripBind(id,keys,opt={}){
   chips.forEach((c,i)=>c.onclick=()=>show(i));
   const nextBtn=i=>{if(i>=keys.length-1)return null;const b=document.createElement("button");b.className="btn";b.textContent=`Next stop: ${TSTOP[keys[i+1]].n} →`;b.onclick=()=>{show(i+1);root.querySelector(".tp-rt").scrollIntoView({block:"nearest",behavior:"smooth"});};return b;};
   keys.forEach((k,i)=>{const S=TSTOP[k],p=panels[i],P=id+"_"+i+"_";
-    if(S.custom){tripCell(p,P,opt,()=>chips[i].classList.add("done"),nextBtn(i));return;}
+    if(S.custom){tripFold(p);tripCell(p,P,opt,()=>chips[i].classList.add("done"),nextBtn(i));return;}
     const svg=p.querySelector("svg"),info=p.querySelector(".info"),row=p.querySelector(".btnrow");let s=0;
+    tripFold(p);
     const act=document.createElement("button");act.className="btn";const rep=document.createElement("button");rep.className="btn ghost";rep.textContent="Start again";
     const nb=nextBtn(i);row.append(act,rep);if(nb)row.append(nb);
     const r=()=>{svg.innerHTML=tDefs+S.draw(s,P,opt);info.innerHTML=`<b>${S.t}${s?` · ${S.acts[s-1]}`:""}</b>${S.info[s]}`;
