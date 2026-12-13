@@ -82,7 +82,7 @@ footer{padding:20px 0 40px;font-size:16px;color:var(--soft);text-align:center}
 </style>
 </head>
 <body>
-<div class="bar"><div class="wrap"><span class="brand">HSB <span>Recall</span></span><span id="syncPill" class="pill">Saved on this phone</span></div></div>
+<div class="bar"><div class="wrap"><span class="brand">HSB <span>Recall</span></span><span id="syncPill" class="pill">Saved on this device</span></div></div>
 
 <main id="app">
   <!-- SIGN IN -->
@@ -92,7 +92,7 @@ footer{padding:20px 0 40px;font-size:16px;color:var(--soft);text-align:center}
       <label>Your first name and surname<input id="inName" autocomplete="name" required maxlength="40"></label>
       <label>Your class<select id="inClass"></select></label>
       <button class="btn">Let's go</button>
-      <p class="note">Your progress is saved on this phone and sent to Mr. Legall whenever you are online.</p>
+      <p class="note">Your progress is saved on this device and sent to Mr. Legall whenever you are online.</p>
     </form></div>
   </section>
 
@@ -422,7 +422,7 @@ function show(n) { SCREENS.forEach(s => $("screen" + s).classList.toggle("hidden
 Suite.on("status", s => {
   const p = $("syncPill");
   p.className = "pill " + (s === "online" ? "online" : s === "offline" ? "offline" : "");
-  p.textContent = {online:"● Synced", syncing:"Syncing…", offline:"● Offline: saved", local:"Saved on this phone"}[s] || "";
+  p.textContent = {online:"● Synced", syncing:"Syncing…", offline:"● Offline: saved", local:"Saved on this device"}[s] || "";
 });
 
 function renderHome() {

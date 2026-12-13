@@ -507,7 +507,7 @@ function renderQ(box,id,q,day,label,base){
 function hintHTML(q,base){
   if(!base||!q.hint)return "";
   const src=ALL.find(x=>x.qs&&x.qs[base]),step=q.hintStep||"Build the explanation";
-  return `<details class="hint"><summary>Need a reminder? The order of the answer</summary>${q.hint}${src?`<p><a href="#day-${src.day}~${encodeURIComponent(step)}">Go back to the full walkthrough in Day ${src.day}</a><br><span class="note">Your place in today's lesson is saved. Tap Back on your phone to return.</span></p>`:""}</details>`;
+  return `<details class="hint"><summary>Need a reminder? The order of the answer</summary>${q.hint}${src?`<p><a href="#day-${src.day}~${encodeURIComponent(step)}">Go back to the full walkthrough in Day ${src.day}</a><br><span class="note">Your place in today's lesson is saved. Tap Back on your device to return.</span></p>`:""}</details>`;
 }
 /* ---------- warm-up: missed questions + spaced recall from 1, 3 and 6 lessons back ---------- */
 function warmItems(l){
@@ -530,13 +530,13 @@ function refreshBar(){
 const HERO=`<img class="hero" src="img/hero.webp" width="1000" height="367" alt="Food travels from the garden, to a plate, to the stomach and into your cells">`;
 function signIn(){
   cur=null;refreshBar();
-  $("app").innerHTML=`<section class="band"><div class="wrap"><p class="kick">HSB · Form 4 · Christmas study</p><h1>Kevin's Lunch</h1><p>Ten minutes a day. Follow Kevin's Sunday lunch from Grandma's garden all the way into his cells, one lesson each weekday: 11 lessons and a bonus day.</p>${HERO}</div></section>
+  $("app").innerHTML=`<section class="band"><div class="wrap"><p class="kick">HSB · Form 4 · Christmas study</p><h1>Kevin's Lunch</h1><p>About 40 minutes a day. Follow Kevin's Sunday lunch from Grandma's garden all the way into his cells, one lesson each weekday: 11 lessons and a bonus day.</p>${HERO}</div></section>
   <div class="wrap sec"><form class="form" id="si"><h2>Who is studying?</h2>
   <label>Your first name and surname, as they are on the class register<input id="nm" autocomplete="name" required maxlength="40"></label>
   <label>Your class<select id="cl">${CLASSES.map(c=>`<option>${c}</option>`).join("")}<option value="">Other</option></select></label>
   <label id="clow" hidden>Type your class<input id="clo" maxlength="20" placeholder="For example 4D"></label>
   <button class="btn">Let's go</button>
-  <p class="note">Your progress is saved on this phone.</p></form></div>`;
+  <p class="note">Your progress is saved on this device.</p></form></div>`;
   $("cl").onchange=()=>{const o=!$("cl").value;$("clow").hidden=!o;$("clo").required=o;if(o)$("clo").focus();};
   $("si").onsubmit=e=>{e.preventDefault();const n=$("nm").value.trim();if(!n)return;const c=$("cl").value||$("clo").value.trim();if(!c)return;S.name=n;S.cls=c;save();route();};
 }
@@ -550,7 +550,7 @@ function todayCard(){
   if(t>last.date&&!due.length&&!bonusLeft())return `<div class="card today"><h3>You finished the whole route!</h3><p>All the way from Grandma's garden to Kevin's cells. Be proud of that. See you in January.</p></div>`;
   const why=overdue()?"No new lesson today, but your bonus day is still waiting.":BREAKS[t]?`Happy ${BREAKS[t]}! No lesson today. Enjoy it with your family.`:[0,6].includes(parse(t).getDay())?"It's the weekend. No new lesson today.":tl?"Today's lesson is done. Well done!":"No lesson today.";
   const cu=due[0];
-  return `<div class="card today"><h3>${why}</h3>${cu?`<p>If you have ten minutes, you can catch up on ${esc(cu.title)}.</p><a class="btn ghost" href="#day-${cu.day}">Catch up on Day ${cu.day}</a>`:nxt?early(nxt)&&nxt.ready&&!S.done[nxt.day]?`<p>You are all caught up, so the next lesson is open early. Want to keep going?</p><a class="btn ghost" href="#day-${nxt.day}">Work ahead: Day ${nxt.day}, ${esc(nxt.title)}</a>`:`<p>You are all caught up. Next stop: <b>${esc(nxt.title)}</b>, which opens on ${nice(nxt.date)}.</p>${preview()&&nxt.ready?`<a class="btn ghost" href="#day-${nxt.day}">Teacher preview: open Day ${nxt.day}</a>`:""}`:"<p>You are all caught up.</p>"}</div>`;
+  return `<div class="card today"><h3>${why}</h3>${cu?`<p>When you have time, you can catch up on ${esc(cu.title)}.</p><a class="btn ghost" href="#day-${cu.day}">Catch up on Day ${cu.day}</a>`:nxt?early(nxt)&&nxt.ready&&!S.done[nxt.day]?`<p>You are all caught up, so the next lesson is open early. Want to keep going?</p><a class="btn ghost" href="#day-${nxt.day}">Work ahead: Day ${nxt.day}, ${esc(nxt.title)}</a>`:`<p>You are all caught up. Next stop: <b>${esc(nxt.title)}</b>, which opens on ${nice(nxt.date)}.</p>${preview()&&nxt.ready?`<a class="btn ghost" href="#day-${nxt.day}">Teacher preview: open Day ${nxt.day}</a>`:""}`:"<p>You are all caught up.</p>"}</div>`;
 }
 /* the dasheen bush: one leaf for each lesson finished, a rolled young leaf for the next one */
 const LEAF_P=[[100,26,0,.58],[80,114,32,.5],[120,112,-32,.5],[64,92,45,.57],[136,90,-45,.57],[88,72,18,.66],[112,68,-18,.66],[50,64,55,.55],[150,62,-55,.55],[100,46,0,.72],[74,42,30,.58],[126,40,-30,.58]];
@@ -663,7 +663,7 @@ function hub(){
     return w+`<li class="stop${isDone?" done":""}${lit?" lit":""}${l.week===cw?" cw":""}${fresh?" fresh":""}${l.date===t?" now":""}" style="--c:${l.c}${fresh?`;--i:${k++}`:""}">${open(l)&&l.ready?`<a href="#day-${l.day}">${stone(isDone,l.day,pr&&pr.f)}${inner}</a>`:`${stone(isDone,l.day,pr&&pr.f)}<div class="lock">${inner}</div>`}</li>`;
   }).join("");
   const grew=done>(S.leavesSeen||0);
-  $("app").innerHTML=`<section class="band hubband"><div class="wrap">${bush(done,grew)}<p class="kick">Hi ${esc(S.name.split(" ")[0])} · ${esc(S.cls)}</p><h1>Kevin's Lunch</h1><p>${st>1?`${st} days in a row. Keep it going!`:done?"Every lesson you finish makes January easier.":"Ten minutes a day. You can do this."}</p>
+  $("app").innerHTML=`<section class="band hubband"><div class="wrap">${bush(done,grew)}<p class="kick">Hi ${esc(S.name.split(" ")[0])} · ${esc(S.cls)}</p><h1>Kevin's Lunch</h1><p>${st>1?`${st} days in a row. Keep it going!`:done?"Every lesson you finish makes January easier.":"About 40 minutes a day. You can do this."}</p>
   <div class="stats"><div><b>${done} / ${ALL.length}</b><span>lessons done</span></div><div><b>${st}</b><span>day streak</span></div><div><b>${total}</b><span>points</span></div><div><b>${fmtT(time)}</b><span>studied</span></div></div></div></section>
   <div class="wrap sec"><div id="notebox"></div><div id="prelim"><div class="unrow"><button class="unhide" id="unhide" hidden aria-label="Bring back the cards you swiped away" title="Bring them back!"><i class="zan" aria-hidden="true"></i><span class="ubadge"></span></button></div>${bonusCard()}${todayCard()}</div><p class="note">Each lesson shows the points you earned out of the points it offers. Points come from correct first answers, from making predictions, and from checking your own writing. Questions you miss come back in a later warm-up as a second chance, and warm-up points are bonus points. Finish every step to complete a lesson. Weekends and holidays never break your streak.</p><ol class="route">${stops}${bonusStop()}${journeyStop()}</ol></div>`;
   if(allDone()&&!S.journeySeen){S.journeySeen=today();save();setTimeout(()=>{location.hash="#journey";},700);}
@@ -749,7 +749,7 @@ function route(){
   S.lastOpen=today();hub();nag();
 }
 /* ---------- class dashboard (teacher) and notes from Mr. Legall ----------
-   KLCloud is the one place that talks to storage. Today it uses this phone only (your own progress plus sample students).
+   KLCloud is the one place that talks to storage. Today it uses this device only (your own progress plus sample students).
    When Firebase is connected, these four functions read and write Firebase instead; nothing else changes. */
 if(!S.sid){S.sid="s"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
 function summary(){const days={};ALL.forEach(l=>{const p=ptsRaw(l.day),st=(S.step||{})[l.day];if(p||S.done[l.day]||st!=null)days[l.day]={done:S.done[l.day]||"",pts:ptsDay(l.day),max:maxDay(l.day),time:S.time[l.day]||0,step:st||0,nsteps:(S.nsteps||{})[l.day]||0};});
@@ -786,12 +786,12 @@ function judge(s){const t=today(),due=L.filter(l=>!l.bonus&&l.date<=t),doneN=due
 async function classView(){cur=null;refreshBar();const list=await KLCloud.students(),t=today(),due=L.filter(l=>!l.bonus&&l.date<=t);
   const J=list.map(s=>({s,j:judge(s)}));const todayL=L.find(l=>l.date===t);
   const active=J.filter(x=>x.s.last===t).length,nudge=J.filter(x=>x.j.need).length,avg=J.length?(J.reduce((a,x)=>a+x.j.doneN,0)/J.length).toFixed(1):0;
-  const row=({s,j})=>`<tr data-sid="${esc(s.sid)}" tabindex="0"><th>${esc(s.name)}${s.you?' <span class="tag">you, this phone</span>':""}${s.demo?' <span class="tag">sample</span>':""}<br><small>${esc(s.cls)}</small></th>
+  const row=({s,j})=>`<tr data-sid="${esc(s.sid)}" tabindex="0"><th>${esc(s.name)}${s.you?' <span class="tag">you, this device</span>':""}${s.demo?' <span class="tag">sample</span>':""}<br><small>${esc(s.cls)}</small></th>
     <td><span class="dots">${due.map(l=>{const d=s.days[l.day];return `<i class="${d&&d.done?"y":d?"p":"n"}" title="Day ${l.day}: ${d&&d.done?"done":d?"started":"not started"}"></i>`;}).join("")}</span><br><small>${j.doneN} of ${due.length} done</small></td>
     <td>${j.doneN?j.pc+"%":"–"}</td><td>${s.streak}</td><td>${s.last?short(s.last):"never"}</td><td>${fmtT(j.time)}</td><td>${j.flags.map(([f,c])=>`<span class="flag ${c}">${f}</span>`).join(" ")||"–"}</td></tr>`;
   $("app").innerHTML=`<section class="band"><div class="wrap"><p class="kick">Teacher · ${nice(t)}</p><h1>Class dashboard</h1><p>${todayL?`Today is Day ${todayL.day}: ${esc(todayL.title)}.`:"No lesson today."} Tap a student to see more and send them a note.</p>
   <div class="stats"><div><b>${active} / ${J.length}</b><span>opened it today</span></div><div><b>${avg}</b><span>lessons done (average)</span></div><div><b>${due.length}</b><span>lessons open so far</span></div><div><b>${nudge}</b><span>need a nudge</span></div></div></div></section>
-  <div class="wrap sec"><div class="info" style="margin-bottom:14px"><b>Preview until Firebase is connected</b>Right now this page can only see progress saved on this phone: your own test run (marked "you, this phone") and five sample students to show how it will look. Once Firebase is set up, every student's real progress appears here instead, and notes you send reach their phones.</div>
+  <div class="wrap sec"><div class="info" style="margin-bottom:14px"><b>Preview until Firebase is connected</b>Right now this page can only see progress saved on this device: your own test run (marked "you, this device") and five sample students to show how it will look. Once Firebase is set up, every student's real progress appears here instead, and notes you send reach their devices.</div>
   <div style="overflow-x:auto"><table class="tbl dash"><tr><th>Student</th><th>Lessons</th><th>Score</th><th>Streak</th><th>Last seen</th><th>Time</th><th>Notes for you</th></tr>${J.sort((a,b)=>(b.j.need-a.j.need)||(a.s.name>b.s.name?1:-1)).map(row).join("")}</table></div>
   <p class="note">Dots: <i class="dk y"></i> done · <i class="dk p"></i> started · <i class="dk n"></i> not started, one per lesson open so far. Students who need a nudge are listed first.</p>
   <div id="sdetail"></div><p><a class="btn ghost" href="#">Back to the route</a></p></div>`;
@@ -806,7 +806,7 @@ async function detail({s,j}){const box=$("sdetail"),notes=await KLCloud.notesFor
   <p><button class="btn gold" id="nsend">Send note</button></p>
   <h3>Notes sent</h3>${notes.length?`<ul>${notes.slice().reverse().map(n=>`<li>${esc(n.text)} <small>(${short(n.at.slice(0,10))}${n.read?", read "+short(n.read.slice(0,10)):", not read yet"})</small></li>`).join("")}</ul>`:"<p>None yet.</p>"}</div>`;
   box.querySelectorAll("#chips .btn").forEach(b=>b.onclick=()=>{const ta=$("ntxt"),add=b.textContent;ta.value=(ta.value?ta.value.trim()+" ":"")+add.charAt(0).toUpperCase()+add.slice(1)+".";ta.focus();});
-  $("nsend").onclick=async()=>{const v=$("ntxt").value.trim();if(!v)return toast("Write the note first.");await KLCloud.sendNote(s.sid,v);toast(s.you?"Sent. Go back to the route to see it as a student would.":"Sent (sample student: it stays on this phone).");detail({s,j});};
+  $("nsend").onclick=async()=>{const v=$("ntxt").value.trim();if(!v)return toast("Write the note first.");await KLCloud.sendNote(s.sid,v);toast(s.you?"Sent. Go back to the route to see it as a student would.":"Sent (sample student: it stays on this device).");detail({s,j});};
   box.scrollIntoView({behavior:"smooth",block:"start"});}
 /* ---------- teacher controls ---------- */
 function teacherBar(){

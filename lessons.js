@@ -13,7 +13,7 @@ const on=(el,fn)=>{el.onclick=fn;el.onkeydown=e=>{if(e.key==="Enter"||e.key===" 
 /* say-it-aloud: the phone's voice says a phrase, the student repeats it twice, then hears it once more */
 window.sayIt=function(b){
   const ph=b.dataset.say||"down a concentration gradient",Ph=ph[0].toUpperCase()+ph.slice(1),tail=b.dataset.tail||"Particles spread from high concentration to low, all by themselves.",box=b.parentNode,cue=box.querySelector(".sayc"),set=t=>{if(cue)cue.textContent=t;},s=window.speechSynthesis;
-  if(!s||!window.SpeechSynthesisUtterance){set("This phone can't play the voice. Say it out loud twice: "+ph+".");return;}
+  if(!s||!window.SpeechSynthesisUtterance){set("This device can't play the voice. Say it out loud twice: "+ph+".");return;}
   s.cancel();clearTimeout(sayIt.t);clearTimeout(sayIt.f);
   const vs=s.getVoices(),v=vs.find(x=>/en[-_](TT|JM|BB|GB)/i.test(x.lang))||vs.find(x=>/^en/i.test(x.lang));
   const u=(t,then)=>{const x=new SpeechSynthesisUtterance(t);if(v)x.voice=v;x.lang=v?v.lang:"en-GB";x.rate=.85;if(then)x.onend=then;s.speak(x);};
