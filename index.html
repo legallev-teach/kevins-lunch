@@ -830,16 +830,41 @@ async function classView(){cur=null;refreshBar();$("app").innerHTML=`<div class=
   <div class="stats"><div><b>${active} / ${J.length}</b><span>opened it today</span></div><div><b>${avg}</b><span>lessons done (average)</span></div><div><b>${due.length}</b><span>lessons open so far</span></div><div><b>${nudge}</b><span>need a nudge</span></div></div></div></section>
   <div class="wrap sec">${live?`<p class="note" style="margin-top:0">Live from Firebase: every student who has signed in. ${esc(KLFB.who())} · <button class="linkish" id="tOut">Sign out of Google on this device</button></p>`:`<div class="info" style="margin-bottom:14px"><b>Offline preview</b>Right now this page can only see progress saved on this device: your own test run (marked "you, this device") and five sample students to show how it will look. When this device can reach Firebase, every student's real progress appears here instead.${window.KLFB&&KLFB.err?`<br><small>Reason: ${esc(KLFB.err)}</small>`:""}</div>`}
   <div style="overflow-x:auto"><table class="tbl dash"><tr><th>Student</th><th>Lessons</th><th>Score</th><th>Streak</th><th>Last seen</th><th>Time</th><th>Notes for you</th><th></th></tr>${J.sort((a,b)=>(b.j.need-a.j.need)||(a.s.name>b.s.name?1:-1)).map(row).join("")}</table></div>
-  ${nHid?`<p class="note"><button class="linkish" id="hidT">${classView.showHid?"Hide the "+nHid+" hidden student"+(nHid>1?"s":"")+" again":"Show "+nHid+" hidden student"+(nHid>1?"s":"")}</button> (hidden on this device only, for test runs)</p>`:""}<p class="note">Dots: <i class="dk y"></i> done · <i class="dk p"></i> started · <i class="dk n"></i> not started, one per lesson open so far. Students who need a nudge are listed first.</p>
+  ${nHid?`<p class="note"><button class="linkish" id="hidT">${classView.showHid?"Hide the "+nHid+" hidden student"+(nHid>1?"s":"")+" again":"Show "+nHid+" hidden student"+(nHid>1?"s":"")}</button> (hidden on this device only, for test runs)</p>`:""}<p><button class="btn ghost" id="allRep">Copy every parent update (one message per student)</button></p><p class="note">Dots: <i class="dk y"></i> done · <i class="dk p"></i> started · <i class="dk n"></i> not started, one per lesson open so far. Students who need a nudge are listed first.</p>
   <div id="sdetail"></div><p><a class="btn ghost" href="#">Back to the route</a></p></div>`;
+  if($("allRep"))$("allRep").onclick=async()=>{const t=J.filter(x=>!x.s.demo).map(x=>parentReport(x.s,x.j)).join("\n\n━━━━━━━━━━\n\n");if(!t)return toast("No real students to report on yet.");try{await navigator.clipboard.writeText(t);}catch(e){}toast("Copied "+J.filter(x=>!x.s.demo).length+" updates. Paste them one at a time.");};
   const hb=$("hidT");if(hb)hb.onclick=()=>{classView.showHid=!classView.showHid;classView();};
   $("app").querySelectorAll("[data-hide]").forEach(b=>b.onclick=e=>{e.stopPropagation();const id=b.dataset.hide,h=hiddenList();localStorage.setItem("kl.hidden",JSON.stringify(h.includes(id)?h.filter(x=>x!==id):h.concat(id)));classView();});
   if($("tOut"))$("tOut").onclick=async()=>{await KLFB.signOut();location.hash="";route();};
   $("app").querySelectorAll("tr[data-sid]").forEach(tr=>{const go=()=>detail(J.find(x=>x.s.sid===tr.dataset.sid));tr.onclick=go;tr.onkeydown=e=>{if(e.key==="Enter")go();};});}
+/* the parent update: effort only (never scores, wrong answers or anything about retesting), rebuilt from the latest data each time it is opened */
+function parentReport(s,j){const t=today(),first=s.name.split(" ")[0]||"your child",n=j.due.length;
+  const doneL=j.due.filter(l=>s.days[l.day]&&s.days[l.day].done),open=j.due.find(l=>!(s.days[l.day]&&s.days[l.day].done)),tl=L.find(l=>l.date===t&&!l.bonus);
+  const lines=[`*Kevin's Lunch update for ${first}* (${nice(t)})`,""];
+  const mins=Math.max(1,Math.round(j.time/60));
+  if(!n)lines.push(`Kevin's Lunch starts on ${nice(L[0].date)}. ${first} can open the link now to have a look around, and the first lesson opens that day.`);
+  else if(!s.last)lines.push(`${first} hasn't opened Kevin's Lunch yet. A gentle reminder to set aside about 40 minutes would help.`);
+  else{
+    lines.push(`✅ Lessons finished: ${j.doneN} of ${n} so far`);
+    if(s.streak>=1)lines.push(`🔥 Study streak: ${s.streak} day${s.streak>1?"s":""} in a row`);
+    lines.push(`⏱ Time studying: about ${mins} minute${mins>1?"s":""} in total`);
+    lines.push(`📅 Last opened: ${short(s.last)}`);
+    if(tl){const d=s.days[tl.day];lines.push(`📖 Today's lesson (Day ${tl.day}, ${tl.title}): ${d&&d.done?"finished ✔":d?"started":"not started yet"}`);}
+    lines.push("");
+    if(j.behind>=2)lines.push(`${first} has a little catching up to do, starting with Day ${open.day}, ${open.title}. A quiet 40 minutes each day will bring ${first} back on track.`);
+    else if(j.behind===1)lines.push(`${first} is one lesson behind: Day ${open.day}, ${open.title} is waiting. Easy to catch up.`);
+    else lines.push(`${first} is fully up to date. Well done!`);
+    const last=doneL[doneL.length-1];
+    if(last)lines.push("",`💬 Conversation starter: ask ${first} to explain what happened in "${last.title}" (Day ${last.day}) in their own words.`);
+  }
+  lines.push("","Thank you for your support. 🌿 Mr. Legall");return lines.join("\n");}
 async function detail({s,j}){const box=$("sdetail"),notes=await KLCloud.notesFor(s.sid);
   box.innerHTML=`<div class="card" style="margin-top:16px"><h2 style="margin-top:0">${esc(s.name)} <small style="font-size:15px;color:var(--soft)">${esc(s.cls)}</small></h2>
   <div style="overflow-x:auto"><table class="tbl"><tr><th>Lesson</th><th>Status</th><th>Points</th><th>Time</th></tr>${j.due.map(l=>{const d=s.days[l.day];return `<tr><th>Day ${l.day}: ${esc(l.title)}</th><td>${d&&d.done?"Done "+short(d.done):d?"Started (step "+(d.step+1)+(d.nsteps?" of "+d.nsteps:"")+")":"Not started"}</td><td>${d?d.pts+(d.max?" / "+d.max:""):"–"}</td><td>${d?fmtT(d.time):"–"}</td></tr>`;}).join("")}</table></div>
   <h3>Questions still to get right</h3>${s.missed.length?`<ul>${s.missed.map(m=>`<li><b>Day ${m.day}:</b> ${esc(m.q)}…</li>`).join("")}</ul><p class="note">These come back to the student as second chances in their warm-ups. If the same idea keeps coming up, it may be worth a word in class.</p>`:"<p>None right now.</p>"}
+  <h3>Update for ${esc(s.name.split(" ")[0])}'s parents</h3><p class="note" style="margin-top:0">Always current when you open this page. It shows effort only: no scores and no wrong answers.</p>
+  <textarea id="prt" readonly rows="9" style="width:100%;font:inherit;font-size:16px;padding:10px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink)">${esc(parentReport(s,j))}</textarea>
+  <p><button class="btn gold" id="prc">Copy for WhatsApp</button></p>
   <h3>Send ${esc(s.name.split(" ")[0])} a note</h3><p class="note" style="margin-top:0">It shows at the top of their route next time they open Kevin's Lunch, until they tap "Thanks, Sir!". Things you could mention:</p>
   <div class="btnrow" id="chips">${j.praise.map(p=>`<button class="btn ghost" type="button">${esc(p)}</button>`).join("")||'<span class="note">Nothing yet: they have not started.</span>'}</div>
   <textarea id="ntxt" rows="3" style="width:100%;margin-top:10px;font:inherit;font-size:17px;padding:10px;border-radius:12px;border:2px solid var(--line)" placeholder="Write your note in your own words…"></textarea>
@@ -848,6 +873,7 @@ async function detail({s,j}){const box=$("sdetail"),notes=await KLCloud.notesFor
   ${!s.demo&&window.KLFB&&KLFB.ready?`<p style="margin-top:22px"><button class="btn ghost" id="sDel">Remove ${esc(s.name.split(" ")[0])} from the class list</button></p><p class="note">For test runs or someone who isn't in your classes. If they open Kevin's Lunch again, they reappear.</p>`:""}</div>`;
   if($("sDel"))$("sDel").onclick=async()=>{const b=$("sDel");if(!b.dataset.sure){b.dataset.sure=1;b.textContent="Tap again to remove "+s.name;return;}await KLFB.removeStudent(s.sid);toast("Removed.");classView();};
   box.querySelectorAll("#chips .btn").forEach(b=>b.onclick=()=>{const ta=$("ntxt"),add=b.textContent;ta.value=(ta.value?ta.value.trim()+" ":"")+add.charAt(0).toUpperCase()+add.slice(1)+".";ta.focus();});
+  $("prc").onclick=async()=>{const t=$("prt").value;try{await navigator.clipboard.writeText(t);}catch(e){$("prt").select();document.execCommand("copy");}toast("Copied. Paste it into WhatsApp.");};
   $("nsend").onclick=async()=>{const v=$("ntxt").value.trim();if(!v)return toast("Write the note first.");await KLCloud.sendNote(s.sid,v);toast(s.you?"Sent. Go back to the route to see it as a student would.":s.demo?"Sent (sample student: it stays on this device).":"Sent. "+s.name.split(" ")[0]+" sees it next time they open Kevin's Lunch.");detail({s,j});};
   box.scrollIntoView({behavior:"smooth",block:"start"});}
 /* the class dashboard needs Mr. Legall signed in with his Google account: the Firebase rules only let that Gmail read every student */
