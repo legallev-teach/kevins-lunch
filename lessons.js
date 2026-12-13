@@ -1811,15 +1811,18 @@ stomach:{n:"Stomach",t:"The stomach",vb:"0 0 360 250",acts:["Churn","Add gastric
   "Gland cells in the wall release <b>gastric juice</b>. <b>Hydrochloric acid</b> (about pH 2) kills most germs in the food. <b>Pepsin</b>, a protease, splits proteins into shorter chains called <b>peptides</b>. A layer of <b>mucus</b> stops the acid and pepsin digesting the stomach wall itself.",
   "The <b>pyloric sphincter</b>, a ring of muscle at the exit, opens a little at a time and lets small squirts of chyme into the duodenum."],
  draw(s){
+  /* front view: the stomach bulges to the viewer's right and empties to the left into the duodenum (Andrew 13 Dec: it was mirrored). Shapes are drawn in the old coordinates inside a mirror group; text stays readable. */
   const body=`M138 14 L138 52 C96 70 66 120 78 170 C92 222 170 236 228 214 C262 200 282 176 292 152 L300 148 L300 128 L284 132 C270 150 246 168 214 166 C186 164 178 138 184 108 C188 82 188 64 186 52 L186 14 Z`;
-  let h=`<g class="${s===1?"tp-churn":""}"><path d="${body}" fill="#ffd6de" stroke="#e07088" stroke-width="10" stroke-linejoin="round"/>${s>=2?`<path d="${body}" fill="none" stroke="#e9f6d4" stroke-width="3" stroke-dasharray="2 3" transform="translate(0 0)"/>`:""}</g>`;
-  h+=`<rect x="296" y="128" width="10" height="22" rx="3" fill="${s===3?"#f4a7b5":"#a8324f"}"/><path d="M306 132 C330 134 340 150 338 178" stroke="#f4a7b5" stroke-width="16" fill="none"/>`+tT(320,200,"duodenum",{s:11,c:TC.soft});
-  if(s===0)[[110,170],[150,192],[124,140],[178,200]].forEach(([x,y])=>h+=`<circle cx="${x}" cy="${y}" r="13" fill="#ecd9a8" stroke="#b5891a" stroke-width="2"/>`);
-  if(s>=1){h+=`<path d="M92 172 C100 214 180 226 226 204 C252 192 266 176 274 160 C250 176 222 182 200 180 C150 176 120 150 104 120 C92 136 88 154 92 172Z" fill="#f2e4bd" opacity=".9"/>`;if(s===1)h+=tT(160,200,"↻ chyme",{s:13,c:"#8a6a1a"});}
-  if(s===2){[[106,150],[140,186],[196,196],[230,186],[120,206]].forEach(([x,y])=>h+=tT(x,y,"H⁺",{s:12,c:"#c92c58"}));
-   h+=tPH(20,20,2,"#c92c58")+tT(24,236,"mucus layer (white dots)",{a:"start",s:11,c:TC.soft});
-   h+=tBubble(278,62,58)+tT(278,18,"zoom in: protein",{s:11,c:TC.soft})+tBeads(236,36,[8],4.6)+tEnz(256,64,11,"pepsin")+tBeads(232,96,[3,2,3],4.6)+tT(278,118,"peptides",{s:11,c:TC.soft});}
-  if(s===3)[0,1,2].forEach(i=>h+=tMove(`<ellipse rx="7" ry="5" fill="#f2e4bd" stroke="#b5891a" stroke-width="1.5"/>`,"M272 146 L300 138 L330 146 L338 186",1.8,i*.6));
+  let g=`<g class="${s===1?"tp-churn":""}"><path d="${body}" fill="#ffd6de" stroke="#e07088" stroke-width="10" stroke-linejoin="round"/>${s>=2?`<path d="${body}" fill="none" stroke="#e9f6d4" stroke-width="3" stroke-dasharray="2 3"/>`:""}</g>`;
+  g+=`<rect x="296" y="128" width="10" height="22" rx="3" fill="${s===3?"#f4a7b5":"#a8324f"}"/><path d="M306 132 C330 134 340 150 338 178" stroke="#f4a7b5" stroke-width="16" fill="none"/>`;
+  if(s===0)[[110,170],[150,192],[124,140],[178,200]].forEach(([x,y])=>g+=`<circle cx="${x}" cy="${y}" r="13" fill="#ecd9a8" stroke="#b5891a" stroke-width="2"/>`);
+  if(s>=1)g+=`<path d="M92 172 C100 214 180 226 226 204 C252 192 266 176 274 160 C250 176 222 182 200 180 C150 176 120 150 104 120 C92 136 88 154 92 172Z" fill="#f2e4bd" opacity=".9"/>`;
+  if(s===3)[0,1,2].forEach(i=>g+=tMove(`<ellipse rx="7" ry="5" fill="#f2e4bd" stroke="#b5891a" stroke-width="1.5"/>`,"M272 146 L300 138 L330 146 L338 186",1.8,i*.6));
+  let h=`<g transform="matrix(-1 0 0 1 360 0)">${g}</g>`+tT(40,200,"duodenum",{s:11,c:TC.soft});
+  if(s===1)h+=tT(200,200,"↻ chyme",{s:13,c:"#8a6a1a"});
+  if(s===2){[[106,150],[140,186],[196,196],[230,186],[120,206]].forEach(([x,y])=>h+=tT(360-x,y,"H⁺",{s:12,c:"#c92c58"}));
+   h+=tPH(284,14,2,"#c92c58")+tT(336,242,"mucus layer (white dots)",{a:"end",s:11,c:TC.soft});
+   h+=tBubble(82,62,58)+tT(82,18,"zoom in: protein",{s:11,c:TC.soft})+tBeads(40,36,[8],4.6)+tEnz(60,64,11,"pepsin")+tBeads(36,96,[3,2,3],4.6)+tT(82,118,"peptides",{s:11,c:TC.soft});}
   return h;}},
 duo:{n:"Duodenum",t:"The duodenum",vb:"0 0 360 250",acts:["Add bile","Add pancreatic juice"],
  info:["Chyme enters the <b>duodenum</b>, the first 25 cm or so of the small intestine. It is still acidic, and the fat from the zaboca is in big drops.",
@@ -2007,6 +2010,7 @@ const D6PARTS=[
  {k:"anus",n:"Anus",col:"#6b3a1e",d:"A ring of muscle (the anal sphincter) relaxes to let faeces out. This is <b>egestion</b>."}
 ];
 const D6LET=letters([["A",30,110,178,118],["B",330,150,262,190],["C",30,190,84,190],["D",330,270,282,266],["E",330,330,240,340],["F",30,330,112,330]]);
+const D6GUTMAP=()=>`<svg viewBox="0 0 400 540" role="img" aria-label="Diagram of the digestive system from the oesophagus down, with six organs marked A to F"><image href="${IMGSRC("gutmap")}" x="59" y="10" width="283" height="520"/>`+letters([["A", 372, 26, 227, 32], ["B", 372, 147, 278, 147], ["C", 28, 130, 130, 130], ["D", 372, 240, 256, 234], ["E", 28, 333, 246, 323], ["F", 372, 380, 303, 350]])+"</svg>";
 const D6LAB=[["A","Oesophagus"],["B","Stomach"],["C","Liver"],["D","Pancreas"],["E","Ileum (small intestine)"],["F","Colon (large intestine)"]];
 const D6CELLS=[["Smooth muscle cell",0,"",`<svg viewBox="0 0 260 110"><path d="M20 55 C80 30 180 30 240 55 C180 80 80 80 20 55Z" fill="#ffd0d8" stroke="#c92c58" stroke-width="3"/><ellipse cx="130" cy="55" rx="16" ry="7" fill="#6C4AB6"/></svg>`,"Spindle-shaped, one nucleus. Contracts slowly and steadily on its own, without you deciding."],
  ["Skeletal muscle cell",1,"Skeletal muscle moves bones when YOU decide (voluntary). You do not choose to churn your stomach, so its wall uses smooth (involuntary) muscle.",`<svg viewBox="0 0 260 110"><rect x="10" y="34" width="240" height="42" rx="20" fill="#ffd0d8" stroke="#c92c58" stroke-width="3"/>${Array.from({length:22},(_,i)=>`<line x1="${22+i*10}" y1="36" x2="${22+i*10}" y2="74" stroke="#c92c58" stroke-width="2"/>`).join("")}${[50,130,210].map(x=>`<ellipse cx="${x}" cy="55" rx="9" ry="5" fill="#6C4AB6"/>`).join("")}</svg>`,"Long and striped, with many nuclei. Contracts quickly and strongly when you decide to move."],
@@ -2077,7 +2081,7 @@ ${HAND7}
 
 <section class="step" data-t="The map" data-s="Understand"><p class="bridge"><b>You just</b> met teeth, oesophagus and stomach one by one. <b>Now:</b> put every organ on one map.</p><h2>The map: Kevin's digestive system</h2><p class="big">The <b>alimentary canal</b> is one long muscular tube, about 8 to 9 metres in an adult, from mouth to anus. Other organs (the salivary glands, liver, gall bladder and pancreas) send juices into it. Find each organ in the picture, then label the map.</p>
 ${pic("digestive","The human digestive system","Find each organ on Kevin's map. Notice that the liver, gall bladder and pancreas are not part of the tube: food never passes through them, but their juices pour in.","Diagram: made with Gemini for Mr. Legall")}
-<div class="card" id="gutl6">${labelHTML(D6GUT("",D6LET),D6LAB,["Oesophagus","Stomach","Liver","Pancreas","Ileum (small intestine)","Colon (large intestine)","Gall bladder"],"Now label it without help.","Label the system")}</div></section>
+<div class="card" id="gutl6">${labelHTML(D6GUTMAP(),D6LAB,["Oesophagus","Stomach","Liver","Pancreas","Ileum (small intestine)","Colon (large intestine)","Gall bladder"],"Now label it without help.","Label the system")}</div></section>
 
 <section class="step" data-t="The trip" data-s="Understand"><p class="bridge"><b>You just</b> found every organ on the map. <b>Now:</b> ride along with a forkful of Kevin's lunch, stop by stop, right into a villus cell.</p><h2>Kevin's lunch takes the trip</h2><p class="big"><b>Chemical digestion</b> uses enzymes to split big, insoluble molecules into small, soluble ones that can pass through the gut wall. At each stop, <b>predict first</b>, then tap the buttons to watch it happen.</p>
 ${TRIP("trip6",["mouth","stomach","duo","ileum","villus","cell"],{mouth:"d6j1",stomach:"d6j3",duo:"d6j4",cell:"d6j7"})}
