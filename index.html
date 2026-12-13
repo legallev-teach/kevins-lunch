@@ -173,6 +173,31 @@ main{padding-bottom:40px}
 .form label{font-weight:800;display:grid;gap:4px}
 .form input,.form select{font:18px Nunito,sans-serif;min-height:50px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);padding:8px 12px}
 .note{font-size:16px;color:var(--soft)}
+/* sign-in landing (teens: playful, not childish) */
+.lp{position:relative;background:var(--lime);color:#fff;overflow:hidden;padding:clamp(22px,4vw,44px) 0 clamp(60px,7vw,90px)}
+.lp .wrap{position:relative;z-index:1}
+.lp .pill{display:inline-block;background:rgba(255,255,255,.18);border-radius:999px;padding:4px 14px;font-weight:800;font-size:15px;margin-bottom:10px}
+.lp h1{font-size:clamp(44px,8vw,72px);margin-bottom:12px}
+.lp p.lead{font-size:19px;max-width:44ch;margin:0}
+.lp .grid{display:grid;gap:18px}.lpbox{position:relative}
+.lp .hero{margin:6px 0 0;max-width:none;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+.lp .wave{position:absolute;left:0;right:0;bottom:-1px;width:100%;height:clamp(40px,6vw,70px);display:block}
+.lp .wave path{fill:var(--bg)}
+.lp .leaf{position:absolute;pointer-events:none;z-index:0}
+.lp .leaf.a{left:-34px;bottom:30px;width:120px;transform:rotate(28deg);opacity:.5}
+.lp .leaf.b{right:-26px;top:-18px;width:110px;transform:rotate(200deg);opacity:.35}
+@media(min-width:880px){.lp .wrap,.lpw,.lpon .bar .wrap,.lpon footer .wrap{max-width:1120px}.lp{min-height:620px}.lp .grid{grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:26px 44px}.lp .lt,.lp .hero{grid-column:1}.lp .hero{margin:0}.lpw{position:absolute;top:clamp(22px,4vw,44px);left:0;right:0;pointer-events:none}.lpw .welcome{pointer-events:auto;margin:6px 0 0 auto;width:calc((100% - 44px)*5/11)}}
+.welcome{position:relative;z-index:2;color:var(--ink);margin:calc(-1*clamp(46px,6vw,74px)) 0 0;background:var(--card);border:2px solid var(--line);border-radius:26px;padding:clamp(18px,3.5vw,30px);box-shadow:0 14px 34px rgba(60,40,10,.10)}
+.welcome h2{display:flex;align-items:center;gap:10px;margin:0 0 14px}
+.welcome h2 svg{width:38px;height:38px;flex:none}
+.welcome .form{max-width:none;gap:16px}
+.welcome .fld{position:relative;display:block}
+.welcome .fld svg{position:absolute;left:14px;top:50%;width:22px;height:22px;transform:translateY(-50%);pointer-events:none;color:var(--soft)}
+.welcome .fld input,.welcome .fld select{width:100%;padding-left:46px}
+.welcome .go{width:100%;min-height:56px;font-size:20px;border-radius:16px;margin-top:4px;box-shadow:0 3px 0 rgba(0,0,0,.18)}
+.welcome .go:active{transform:translateY(2px);box-shadow:none}
+.welcome .note{text-align:center;margin:0;font-size:15px}
+
 .preview{background:var(--gold);color:#211A33;font-weight:800;text-align:center;padding:6px 12px;font-size:16px}
 footer{padding:26px 0 40px;font-size:16px;color:var(--soft)}
 footer button{background:none;border:0;text-decoration:underline;color:var(--soft);padding:8px 4px;min-height:44px}
@@ -529,14 +554,13 @@ function refreshBar(){
 /* ---------- views ---------- */
 const HERO=`<img class="hero" src="img/hero.webp" width="1000" height="367" alt="Food travels from the garden, to a plate, to the stomach and into your cells">`;
 function signIn(){
-  cur=null;refreshBar();
-  $("app").innerHTML=`<section class="band"><div class="wrap"><p class="kick">HSB · Form 4 · Christmas study</p><h1>Kevin's Lunch</h1><p>About 40 minutes a day. Follow Kevin's Sunday lunch from Grandma's garden all the way into his cells, one lesson each weekday: 11 lessons and a bonus day.</p>${HERO}</div></section>
-  <div class="wrap sec"><form class="form" id="si"><h2>Who is studying?</h2>
-  <label>Your first name and surname, as they are on the class register<input id="nm" autocomplete="name" required maxlength="40"></label>
-  <label>Your class<select id="cl">${CLASSES.map(c=>`<option>${c}</option>`).join("")}<option value="">Other</option></select></label>
+  cur=null;refreshBar();document.body.classList.add("lpon");
+  $("app").innerHTML=`<div class="lpbox"><section class="lp"><svg class="leaf a" viewBox="0 0 100 160" aria-hidden="true"><path d="M50 4C14 40 8 104 50 156C92 104 86 40 50 4Z" fill="#7fd39a"/><path d="M50 20V150" stroke="#1b8a50" stroke-width="4" fill="none"/></svg><svg class="leaf b" viewBox="0 0 100 160" aria-hidden="true"><path d="M50 4C14 40 8 104 50 156C92 104 86 40 50 4Z" fill="#7fd39a"/><path d="M50 20V150" stroke="#1b8a50" stroke-width="4" fill="none"/></svg><div class="wrap"><div class="grid"><div class="lt"><span class="pill">HSB · Form 4 · Christmas study</span><h1>Kevin's Lunch</h1><p class="lead">About 40 minutes a day. Follow Kevin's Sunday lunch from Grandma's garden all the way into his cells, one lesson each weekday: 11 lessons and a bonus day.</p></div>${HERO}</div></div><svg class="wave" viewBox="0 0 1200 70" preserveAspectRatio="none" aria-hidden="true"><path d="M0 40C200 0 380 70 600 38S1000 10 1200 34V70H0Z"/></svg></section><div class="wrap lpw"><div class="welcome"><form class="form" id="si"><h2><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="23" r="15" fill="#e23b4e"/><path d="M20 10l3-6M12 11q8 5 16 0q-4 6-8 3q-4 3-8-3z" stroke="#1b8a50" stroke-width="3" fill="#1b8a50" stroke-linecap="round"/><ellipse cx="14" cy="19" rx="3" ry="4" fill="#ff8a96"/></svg>Who's joining Kevin?</h2>
+  <label>Your first name and surname, as they are on the class register<span class="fld"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z" fill="currentColor"/></svg><input id="nm" autocomplete="name" required maxlength="40" placeholder="e.g. Kevin Ramdhan"></span></label>
+  <label>Your class<span class="fld"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 1 9l11 5 9-4.1V16h2V9z" fill="currentColor"/><path d="M5 12.5V17c2 2 12 2 14 0v-4.5l-7 3.2z" fill="currentColor"/></svg><select id="cl">${CLASSES.map(c=>`<option>${c}</option>`).join("")}<option value="">Other</option></select></span></label>
   <label id="clow" hidden>Type your class<input id="clo" maxlength="20" placeholder="For example 4D"></label>
-  <button class="btn">Let's go</button>
-  <p class="note">Your progress is saved on this device.</p></form></div>`;
+  <button class="btn go">Let's go <span aria-hidden="true">›</span></button>
+  <p class="note">Your progress is saved on this device.</p></form></div></div></div>`;
   $("cl").onchange=()=>{const o=!$("cl").value;$("clow").hidden=!o;$("clo").required=o;if(o)$("clo").focus();};
   $("si").onsubmit=e=>{e.preventDefault();const n=$("nm").value.trim();if(!n)return;const c=$("cl").value||$("clo").value.trim();if(!c)return;S.name=n;S.cls=c;save();route();};
 }
@@ -737,6 +761,7 @@ function drawChain(l){
 }
 function sabbathView(){cur=null;refreshBar();$("app").innerHTML=`<section class="band"><div class="wrap"><h1>Happy Sabbath</h1><p>Kevin's Lunch opens again at 6:00 this evening. Enjoy your day.</p></div></section>`;}
 function route(){
+  document.body.classList.remove("lpon");
   document.documentElement.style.removeProperty("--tone");
   cur=null;teacherBar();
   if(!S.name)return signIn();
