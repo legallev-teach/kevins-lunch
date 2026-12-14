@@ -725,7 +725,7 @@ function finishHTML(l){
   const p=ptsDay(l.day),st=streak(),left=(l.mastery||[]).filter(([id])=>!S.ans[id]);
   const of=maxDay(l.day)?`<span class="note" style="display:block;margin-top:-4px">out of ${maxDay(l.day)} points</span>`:"";
   if(S.done[l.day])return `<span class="pts">${p}</span>${of}<h3>Lesson complete!</h3><p>${S.done[l.day]<=l.date&&st>1?`That's ${st} days in a row. `:""}You did it. See you at the next stop.</p>${l.can?`<p style="margin:6px 0 0"><b>What you can do now:</b></p><ul class="cando">${l.can.map(c=>`<li>${c}</li>`).join("")}</ul>`:""}${(()=>{const k=L.indexOf(l),nx=k>=0?L[k+1]:null;return nx&&nx.ready&&!S.done[nx.day]&&today()<nx.date&&open(nx)?`<a class="btn" href="#day-${nx.day}" style="margin-right:8px">Keep going: Day ${nx.day} is open early</a>`:"";})()}<a class="btn gold" href="#">Back to the path</a><p class="note" style="margin-top:10px">Finished early? Practise with quick quizzes and flashcards in <a href="hsb-recall.html">HSB Recall</a>.</p>`;
-  return `<span class="pts">${p}</span>${of}<h3>Almost there</h3><p>To complete this lesson, finish these checkpoints:</p><ul class="todo">${(l.mastery||[]).map(([id,n])=>`<li class="${S.ans[id]?"ok":""}">${S.ans[id]?"Done: ":""}<a href="#" data-go="${id}">${n}</a></li>`).join("")}</ul>`;
+  return `<span class="pts">${p}</span>${of}<h3>Almost there</h3><p>To complete this lesson, finish everything not saying “done” below. Click to go.</p><ul class="todo">${(l.mastery||[]).map(([id,n])=>`<li class="${S.ans[id]?"ok":""}">${S.ans[id]?"Done: ":""}<a href="#" data-go="${id}">${n}</a></li>`).join("")}</ul>`;
 }
 function lesson(l,jump){
   cur=l;document.documentElement.style.setProperty("--tone",l.c);refreshBar();teacherBar();
