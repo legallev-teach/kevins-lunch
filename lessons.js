@@ -279,8 +279,8 @@ const SCSS=`<style>
 @keyframes dip{0%,30%,75%,100%{transform:rotate(0)}45%,60%{transform:rotate(95deg)}}
 .ripple{transform-box:fill-box;transform-origin:center;animation:rip 3.5s ease-out infinite;opacity:0}
 @keyframes rip{0%,44%{opacity:0;transform:scale(.5)}50%{opacity:1}75%{opacity:0;transform:scale(2.4)}100%{opacity:0}}
-.s1,.s2,.s3,.s4{animation:9s linear infinite}
-.s1{animation-name:s1}.s2{animation-name:s2}.s3{animation-name:s3}.s4{animation-name:s4}
+#scnFig .s1,#scnFig .s2,#scnFig .s3,#scnFig .s4{animation:9s linear infinite}
+#scnFig .s1{animation-name:s1}#scnFig .s2{animation-name:s2}#scnFig .s3{animation-name:s3}#scnFig .s4{animation-name:s4}
 @keyframes s1{0%,22%{opacity:1}25%,100%{opacity:0}}
 @keyframes s2{0%,22%{opacity:0}25%,45%{opacity:1}48%,100%{opacity:0}}
 @keyframes s3{0%,45%{opacity:0}48%,68%{opacity:1}71%,100%{opacity:0}}
@@ -299,7 +299,7 @@ const SCSS=`<style>
 .snotes{margin:10px 0 0;padding-left:20px;display:grid;gap:6px}
 .sdots span{width:12px;height:12px;border-radius:50%;background:var(--line)}
 .sdots span.on{background:var(--tone)}.sdots span.ok{background:var(--ok)}.sdots span.no{background:var(--bad)}
-@media(prefers-reduced-motion:reduce){#scnFig *{animation:none!important;opacity:1}.s1,.s2,.s3{display:none}}
+@media(prefers-reduced-motion:reduce){#scnFig *{animation:none!important;opacity:1}#scnFig .s1,#scnFig .s2,#scnFig .s3{display:none}}
 </style>`;
 
 /* Ti-Marie that folds when touched (kept) */
