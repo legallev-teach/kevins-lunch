@@ -329,6 +329,7 @@ textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .unhide:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .mnote{border-left:7px solid var(--gold);background:color-mix(in srgb,var(--gold) 10%,var(--card))}
 .sorth{all:unset;cursor:pointer;font:inherit;font-weight:700;white-space:nowrap;border-bottom:2px dotted currentColor}.sorth.on{color:var(--lime);border-bottom-style:solid}.sorth:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.inb{list-style:none;padding:0;margin:0}.inb li{padding:10px 12px;border:2px solid var(--line);border-radius:12px;margin:8px 0;cursor:pointer}.inb li:hover,.inb li:focus-visible{border-color:var(--lime)}.crow{padding:10px 0;border-top:1px solid var(--line)}.crow .btnrow{margin:6px 0}.crow .btn{min-height:40px;padding:6px 14px;font-size:16px}.cmsg{width:100%;font:inherit;font-size:16px;padding:10px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}.cname{display:block;cursor:pointer}
 .rbadge{display:inline-block;font-size:12px;font-weight:800;padding:2px 8px;border-radius:10px;background:#dbeafe;color:#1d4ed8;margin-left:4px}.rbadge.help{background:#fde3dc;color:#b33a1f}
 .rep{margin:4px 0}.rep.help b{color:#b33a1f}.replies li,.notes li{margin:8px 0}.replies small,.notes small{color:var(--soft)}.ndel,.gsep{margin-left:8px}.gopt{display:block;margin:6px 0;font-weight:600}.gopt input{width:20px;height:20px;vertical-align:middle;margin-right:6px}
 </style>
@@ -912,10 +913,12 @@ async function classView(){cur=null;refreshBar();$("app").innerHTML=`<div class=
   $("app").innerHTML=`<section class="band"><div class="wrap"><p class="kick">Teacher · ${nice(t)}</p><h1>Class dashboard</h1>${S.fakeToday?`<p class="note">This page uses the real date. Your "Pretend today is" setting only changes the lessons you see.</p>`:""}<p>${todayL?`Today is Day ${todayL.day}: ${esc(todayL.title)}.`:"No lesson today."} Tap a student to see more and send them a note.</p>
   <div class="stats"><div><b>${active} / ${J.length}</b><span>opened it today</span></div><div><b>${avg}</b><span>lessons done (average)</span></div><div><b>${due.length}</b><span>lessons open so far</span></div><div><b>${nudge}</b><span>need a nudge</span></div></div></div></section>
   <div class="wrap sec">${live?`<p class="note" style="margin-top:0">Live from Firebase: every student who has signed in. ${esc(KLFB.who())} · <button class="linkish" id="tOut">Sign out of Google on this device</button></p>`:`<div class="info" style="margin-bottom:14px"><b>Offline preview</b>Right now this page can only see progress saved on this device: your own test run (marked "you, this device") and five sample students to show how it will look. When this device can reach Firebase, every student's real progress appears here instead.${window.KLFB&&KLFB.err?`<br><small>Reason: ${esc(KLFB.err)}</small>`:""}</div>`}
+  <div class="card" id="inbox" style="margin-bottom:14px"></div>
   <div style="overflow-x:auto"><table class="tbl dash"><tr>${SORTS.map(([k,lab])=>`<th><button class="sorth${srt.k===k?" on":""}" data-sort="${k}" title="Sort by ${lab.toLowerCase()}">${lab}${srt.k===k?(srt.rev?" ▲":" ▼"):""}</button></th>`).join("")}<th></th></tr>${J.sort(sorter(srt)).map(row).join("")}</table></div>
   <p class="note" style="margin-top:6px">Sorted by ${SORTS.find(x=>x[0]===srt.k)[2]}${srt.rev?" (reversed)":""}. Tap a column heading to sort by it, and tap it again to reverse. Tap "Notes for you" to put "I need help" replies back at the top.</p>
-  ${nHid?`<p class="note"><button class="linkish" id="hidT">${classView.showHid?"Hide the "+nHid+" hidden student"+(nHid>1?"s":"")+" again":"Show "+nHid+" hidden student"+(nHid>1?"s":"")}</button> (hidden on this device only, for test runs)</p>`:""}<p><button class="btn ghost" id="allRep">Copy every parent update (one message per student)</button></p><p class="note">Dots: <i class="dk y"></i> done · <i class="dk p"></i> started · <i class="dk n"></i> not started, one per lesson open so far. With "Notes for you", replies saying "I need help" come first, then other new replies, then students who need a nudge. Whatever the order, a red "Needs help" badge marks those students.</p>
+  ${nHid?`<p class="note"><button class="linkish" id="hidT">${classView.showHid?"Hide the "+nHid+" hidden student"+(nHid>1?"s":"")+" again":"Show "+nHid+" hidden student"+(nHid>1?"s":"")}</button> (hidden on this device only, for test runs)</p>`:""}<p><button class="btn ghost" id="allRep">Copy every parent update (one message per student)</button></p>${cardsPanel(J)}<p class="note">Dots: <i class="dk y"></i> done · <i class="dk p"></i> started · <i class="dk n"></i> not started, one per lesson open so far. With "Notes for you", replies saying "I need help" come first, then other new replies, then students who need a nudge. Whatever the order, a red "Needs help" badge marks those students.</p>
   <div id="sdetail"></div><p><a class="btn ghost" href="#">Back to the route</a></p></div>`;
+  bindInbox();bindCardsPanel();
   if($("allRep"))$("allRep").onclick=async()=>{const t=J.filter(x=>!x.s.demo).map(x=>parentReport(x.s,x.j)).join("\n\n━━━━━━━━━━\n\n");if(!t)return toast("No real students to report on yet.");try{await navigator.clipboard.writeText(t);}catch(e){}toast("Copied "+J.filter(x=>!x.s.demo).length+" updates. Paste them one at a time.");};
   $("app").querySelectorAll("[data-sort]").forEach(b=>b.onclick=()=>{const k=b.dataset.sort,o=sortPref();try{localStorage.setItem("kl.sort",JSON.stringify({k,rev:o.k===k?!o.rev:false}));}catch(e){}classView();});
   const hb=$("hidT");if(hb)hb.onclick=()=>{classView.showHid=!classView.showHid;classView();};
@@ -923,6 +926,95 @@ async function classView(){cur=null;refreshBar();$("app").innerHTML=`<div class=
   if($("tOut"))$("tOut").onclick=async()=>{await KLFB.signOut();location.hash="";route();};
   $("app").querySelectorAll("tr[data-sid]").forEach(tr=>{const go=()=>detail(J.find(x=>x.s.sid===tr.dataset.sid));tr.onclick=go;tr.onkeydown=e=>{if(e.key==="Enter")go();};});
   if(classView.open){const x=J.find(x=>x.s.sid===classView.open);classView.open=null;if(x)detail(x);}}
+
+/* ---------- progress cards: a calendar picture + two ready-to-paste messages (for the student and for the parents), to send by WhatsApp ---------- */
+const SITE="https://legallev-teach.github.io/kevins-lunch/";
+const utcDay=(d,n)=>{const [y,m,dd]=d.split("-").map(Number);return new Date(Date.UTC(y,m-1,dd+n)).toISOString().slice(0,10);};
+const dowOf=d=>{const [y,m,dd]=d.split("-").map(Number);return new Date(Date.UTC(y,m-1,dd)).getUTCDay();};
+const DN=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],MN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const dm=d=>+d.slice(8)+" "+MN[+d.slice(5,7)-1];
+function cardWeeks(){const ls=L.filter(l=>!l.bonus),first=ls[0].date,last=ls[ls.length-1].date,start=utcDay(first,-((dowOf(first)+6)%7)),w=[];for(let d=start;d<=last;d=utcDay(d,7))w.push([0,1,2,3,4].map(i=>utcDay(d,i)));return w;}
+const cardState=(s,l,t)=>{const d=s.days[l.day];if(d&&d.done)return "done";if(l.date>t)return "later";if(d)return "started";return l.date===t?"today":"ready";};
+const dayList=a=>a.length===1?"Day "+a[0]:a.length<=4?"Days "+a.slice(0,-1).join(", ")+" and "+a[a.length-1]:a.length+" lessons";
+function cardFacts(s,j){const t=realDay(),first=s.name.split(" ")[0]||"there",open=j.due.filter(l=>!(s.days[l.day]&&s.days[l.day].done)).map(l=>l.day);return {t,first,open,n:j.due.length,done:j.doneN};}
+function cardNote(s,j){const f=cardFacts(s,j);
+  if(!f.n)return "Your first lesson opens soon. Kevin's Lunch is ready when you are.";
+  if(!s.last)return "Kevin's Lunch is ready and waiting for you. Open the link, type your name, and start with Day 1. Even 15 minutes is a good start.";
+  if(!f.open.length)return "You are right up to date. Well done! Keep it going.";
+  return `You have finished ${f.done} so far, and that counts. ${dayList(f.open)} ${f.open.length>1?"are":"is"} ready for you. One lesson at a time will bring you back on track, and even 15 minutes today helps.`;}
+function studentMessage(s,j){const f=cardFacts(s,j);
+  const st=!f.n?"Your first lesson opens soon.":!s.last?"You have not opened it yet, and it is waiting for you.":!f.open.length?`You have finished all ${f.n} lessons that are open so far. Well done!`:`You have finished ${f.done} of ${f.n} lessons so far. ${dayList(f.open)} ${f.open.length>1?"are":"is"} ready for you.`;
+  return `Hi ${f.first}! 🌿 Here is your Kevin's Lunch study calendar.\n\n${st}\n\nYou do not have to do it all at once. 15 to 20 minutes today is a good start, and the next lesson can wait for tomorrow.\n\nOpen it here: ${SITE}\n\nIf anything is stuck or confusing, reply to me here and I will help you.\nMr. Legall`;}
+function parentMessage(s,j){const f=cardFacts(s,j);
+  const st=!f.n?`Kevin's Lunch starts soon, and ${f.first} can already open the link to have a look.`:!s.last?`${f.first} has not opened it yet.`:!f.open.length?`${f.first} has finished all ${f.n} lessons that are open so far, and is fully up to date.`:`${f.first} has finished ${f.done} of ${f.n} lessons so far. ${dayList(f.open)} ${f.open.length>1?"are":"is"} ready whenever ${f.first} sits down to it.`;
+  return `Good evening. This is a short, friendly update on ${f.first}'s Kevin's Lunch, the Human and Social Biology study route for the Christmas break.\n\n${st}\n\nThe calendar attached shows each lesson: the green ones are done, and the yellow ones are ready. It would help if a quiet time could be set aside each evening, about 40 minutes, with a phone or tablet. There is no need to worry about marks. Effort is what counts here, and ${f.first} can catch up one lesson at a time.\n\nThe link is ${SITE}\n\nThank you for your support. 🌿\nMr. Legall`;}
+function wrapText(c,txt,w,max){const words=String(txt).split(/\s+/),lines=[];let cur="";for(const wd of words){const t=cur?cur+" "+wd:wd;if(c.measureText(t).width<=w||!cur)cur=t;else{lines.push(cur);cur=wd;}}if(cur)lines.push(cur);if(max&&lines.length>max){lines.length=max;let l=lines[max-1];while(l&&c.measureText(l+"…").width>w)l=l.slice(0,-1);lines[max-1]=l.trim()+"…";}return lines;}
+function rrect(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();}
+async function drawCard(s,j){
+  try{await document.fonts.load('800 40px "Baloo 2"');}catch(e){}
+  const f=cardFacts(s,j),t=f.t,weeks=cardWeeks(),W=1080,P=40,gap=10,cw=(W-2*P-4*gap)/5,ch=230,top=400,rows=weeks.length;
+  const HF='"Baloo 2","Trebuchet MS",system-ui,sans-serif',BF='"Trebuchet MS",system-ui,"Segoe UI",sans-serif';
+  const cv=document.createElement("canvas"),msgH=170,H=top+rows*(ch+gap)+24+msgH+86;cv.width=W;cv.height=H;const c=cv.getContext("2d");
+  c.fillStyle="#fffdf7";c.fillRect(0,0,W,H);
+  /* header */
+  c.fillStyle="#1f8a4c";c.fillRect(0,0,W,250);c.fillStyle="#7fd39a";c.beginPath();c.ellipse(W-90,60,120,60,-.6,0,7);c.fill();c.fillStyle="#2fa862";c.beginPath();c.ellipse(W-30,190,90,45,.5,0,7);c.fill();
+  c.fillStyle="#d9f6e3";c.font=`700 26px ${BF}`;c.fillText("KEVIN'S LUNCH  ·  HSB FORM 4",P,62);
+  c.fillStyle="#fff";c.font=`800 84px ${HF}`;c.fillText("Hi "+f.first+"!",P,152);c.font=`600 36px ${BF}`;c.fillText("Your study calendar",P,208);
+  /* chips */
+  let x=P;const chip=(txt,bg,fg)=>{c.font=`700 28px ${BF}`;const w=c.measureText(txt).width+44;c.fillStyle=bg;rrect(c,x,282,w,54,27);c.fill();c.fillStyle=fg;c.fillText(txt,x+22,319);x+=w+14;};
+  if(f.n)chip(`${f.done} of ${f.n} lessons done`,"#e3f6ea","#17703c");if(f.open.length)chip(`${f.open.length} ready for you`,"#fff3d6","#a85d00");if(s.streak>=2)chip(`${s.streak}-day streak`,"#e8f0ff","#2a4fa3");
+  /* weekdays */
+  c.fillStyle="#6b7380";c.font=`700 24px ${BF}`;["Mon","Tue","Wed","Thu","Fri"].forEach((d,i)=>{c.fillText(d,P+i*(cw+gap)+8,378);});
+  const pal={done:["#e3f6ea","#8fd1a8","#17703c"],ready:["#fff3d6","#f2c261","#a85d00"],started:["#fff3d6","#f2c261","#a85d00"],today:["#fff3d6","#f2c261","#a85d00"],later:["#f1f3f5","#dde1e5","#6b7380"]};
+  weeks.forEach((wk,r)=>wk.forEach((d,i)=>{const cx=P+i*(cw+gap),cy=top+r*(ch+gap),l=L.find(l=>l.date===d&&!l.bonus),b=window.BONUS&&window.BONUS.date===d?window.BONUS:null;
+    if(!l){c.setLineDash([8,8]);c.strokeStyle="#d5d9de";c.lineWidth=2;rrect(c,cx+1,cy+1,cw-2,ch-2,18);c.stroke();c.setLineDash([]);c.fillStyle="#9aa1ab";c.font=`700 22px ${BF}`;c.fillText(dm(d),cx+14,cy+36);c.font=`600 20px ${BF}`;c.fillText("No lesson",cx+14,cy+ch/2+6);return;}
+    const st=cardState(s,l,t),[bg,bd,fg]=pal[st];c.fillStyle=bg;rrect(c,cx,cy,cw,ch,18);c.fill();c.strokeStyle=d===t?"#1f8a4c":bd;c.lineWidth=d===t?6:2.5;rrect(c,cx+1,cy+1,cw-2,ch-2,18);c.stroke();
+    c.fillStyle="#4b5563";c.font=`700 22px ${BF}`;c.fillText(dm(d),cx+14,cy+36);
+    if(st==="done"){c.fillStyle="#1f8a4c";c.beginPath();c.arc(cx+cw-30,cy+28,17,0,7);c.fill();c.strokeStyle="#fff";c.lineWidth=4;c.lineCap="round";c.lineJoin="round";c.beginPath();c.moveTo(cx+cw-38,cy+28);c.lineTo(cx+cw-31,cy+35);c.lineTo(cx+cw-21,cy+21);c.stroke();}
+    c.fillStyle=st==="later"?"#6b7380":"#1f2a37";c.font=`800 36px ${HF}`;c.fillText("Day "+l.day,cx+14,cy+80);
+    c.font=`600 20px ${BF}`;c.fillStyle="#374151";wrapText(c,l.title,cw-26,3).forEach((ln,k)=>c.fillText(ln,cx+14,cy+110+k*25));
+    if(b){c.fillStyle="#6b7380";c.font=`700 18px ${BF}`;c.textAlign="right";c.fillText("+ bonus",cx+cw-(st==="done"?58:12),cy+36);c.textAlign="left";}
+    const lab=st==="done"?"Done":st==="ready"?"Ready for you":st==="today"?"Today's lesson":st==="started"?"Pick up here":"Opens "+DN[dowOf(d)]+" "+(+d.slice(8));
+    c.font=`800 19px ${BF}`;const pw=Math.min(cw-20,c.measureText(lab).width+26);c.fillStyle=st==="done"?"#c6ecd4":st==="later"?"#e3e6ea":"#fde2a5";rrect(c,cx+10,cy+ch-44,pw,32,16);c.fill();c.fillStyle=fg;c.fillText(lab,cx+23,cy+ch-21);}));
+  /* encouragement */
+  const my=top+rows*(ch+gap)+14;c.fillStyle="#e9f7ef";rrect(c,P,my,W-2*P,msgH,22);c.fill();c.fillStyle="#17703c";c.font=`700 30px ${BF}`;wrapText(c,cardNote(s,j),W-2*P-60,4).forEach((ln,k)=>c.fillText(ln,P+30,my+52+k*40));
+  c.fillStyle="#6b7380";c.font=`600 24px ${BF}`;c.fillText("Mr. Legall  ·  "+SITE.replace("https://","").replace(/\/$/,""),P,H-34);
+  return new Promise(r=>cv.toBlob(r,"image/png"));}
+const crc32=u=>{let t=crc32.t;if(!t){t=crc32.t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}}let r=-1;for(let i=0;i<u.length;i++)r=t[(r^u[i])&255]^(r>>>8);return (r^-1)>>>0;};
+async function makeZip(files){const enc=new TextEncoder(),parts=[],cd=[];let off=0;
+  for(const f of files){const data=new Uint8Array(await f.blob.arrayBuffer()),nm=enc.encode(f.name),crc=crc32(data);
+    const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(12,0x21,true);h.setUint32(14,crc,true);h.setUint32(18,data.length,true);h.setUint32(22,data.length,true);h.setUint16(26,nm.length,true);parts.push(h.buffer,nm,data);
+    const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(14,0x21,true);c.setUint32(16,crc,true);c.setUint32(20,data.length,true);c.setUint32(24,data.length,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);cd.push(c.buffer,nm);off+=30+nm.length+data.length;}
+  const len=cd.reduce((a,b)=>a+b.byteLength,0),e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,len,true);e.setUint32(16,off,true);
+  return new Blob([...parts,...cd,e.buffer],{type:"application/zip"});}
+function saveBlob(blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);}
+const cardFile=s=>"Kevins Lunch calendar - "+(s.name.replace(/[^\p{L}\p{N} ]/gu,"").replace(/\s+/g," ").trim()||"student");
+const canShareFile=()=>{try{return !!(navigator.canShare&&navigator.canShare({files:[new File(["x"],"a.png",{type:"image/png"})]}));}catch(e){return false;}};
+function cardRow({s,j},tick){return `<div class="crow" data-csid="${esc(s.sid)}">${tick!=null?`<label class="cname"><input type="checkbox" class="ctick"${tick?" checked":""}> <b>${esc(s.name)}</b> <small>${esc(s.cls)} · ${j.doneN} of ${j.due.length} done · ${s.last?"last seen "+short(s.last):"never opened"}</small></label>`:""}
+  <div class="btnrow"><button type="button" class="btn ghost cdl">Download card</button>${canShareFile()?'<button type="button" class="btn ghost csh">Share card…</button>':""}<button type="button" class="btn ghost cmp">Message for parents</button><button type="button" class="btn ghost cms">Message for ${esc(s.name.split(" ")[0])}</button></div>
+  <textarea class="cmsg" hidden rows="9" readonly></textarea></div>`;}
+function bindCards(root){root.querySelectorAll(".crow").forEach(row=>{const x=(classView.J||[]).find(x=>x.s.sid===row.dataset.csid);if(!x)return;
+  const say=async(txt,what)=>{const ta=row.querySelector(".cmsg");ta.value=txt;ta.hidden=false;try{await navigator.clipboard.writeText(txt);toast("Copied the message for "+what+". Paste it under the card in WhatsApp.");}catch(e){ta.select();toast("Select the message and copy it.");}};
+  row.querySelector(".cdl").onclick=async()=>{saveBlob(await drawCard(x.s,x.j),cardFile(x.s)+".png");};
+  const sh=row.querySelector(".csh");if(sh)sh.onclick=async()=>{const b=await drawCard(x.s,x.j);try{await navigator.share({files:[new File([b],cardFile(x.s)+".png",{type:"image/png"})]});}catch(e){}};
+  row.querySelector(".cmp").onclick=()=>say(parentMessage(x.s,x.j),"the parents");row.querySelector(".cms").onclick=()=>say(studentMessage(x.s,x.j),x.s.name.split(" ")[0]);});}
+function cardsPanel(J){const rows=J.filter(x=>!x.s.demo&&!x.s.you),pre=x=>x.j.need||(x.j.gap!=null&&x.j.gap>=2),n=rows.filter(pre).length;
+  return `<details class="card" id="cardsbox" style="margin-top:16px"><summary style="cursor:pointer;font-weight:800;font-size:19px">Progress cards for WhatsApp <small style="font-weight:600;color:var(--soft)">(${n} ticked for you)</small></summary>
+  <p class="note">A calendar card for each student, with a message for the student and one for the parents. The card shows effort only: no scores, no wrong answers, and nothing about other students. Ticked for you: students who have not opened Kevin's Lunch for 2 or more days, have not started, or are 2 or more lessons behind. Tap a message button to copy it, then paste it under the card in WhatsApp.</p>
+  ${rows.map(x=>cardRow(x,pre(x))).join("")||'<p class="note">No real students yet.</p>'}
+  <p><button type="button" class="btn gold" id="cdAll">Download all ticked cards (one zip file)</button> <small class="note">The zip also has a text file with both messages for each ticked student.</small></p></details>`;}
+function bindCardsPanel(){const box=$("cardsbox");if(!box)return;bindCards(box);
+  $("cdAll").onclick=async()=>{const b=$("cdAll"),rows=[...box.querySelectorAll(".crow")].filter(r=>r.querySelector(".ctick")&&r.querySelector(".ctick").checked);if(!rows.length)return toast("Tick at least one student first.");
+    b.disabled=true;b.textContent="Making the cards…";const files=[];let txt="";
+    try{for(const r of rows){const x=classView.J.find(x=>x.s.sid===r.dataset.csid);let nm=cardFile(x.s),k=1;while(files.some(f=>f.name===nm+".png"))nm=cardFile(x.s)+" "+(++k);files.push({name:nm+".png",blob:await drawCard(x.s,x.j)});txt+=`=== ${x.s.name} (${x.s.cls}) ===\n\n--- Message for the parents ---\n${parentMessage(x.s,x.j)}\n\n--- Message for ${x.s.name.split(" ")[0]} ---\n${studentMessage(x.s,x.j)}\n\n\n`;}
+      files.push({name:"Messages.txt",blob:new Blob(["\ufeff"+txt],{type:"text/plain"})});saveBlob(await makeZip(files),"Kevins Lunch cards "+realDay()+".zip");toast("Downloaded "+rows.length+" card"+(rows.length>1?"s":"")+".");}
+    catch(e){console.warn(e);toast("Something went wrong making the cards. Try fewer at a time.");}
+    b.disabled=false;b.textContent="Download all ticked cards (one zip file)";};}
+/* the inbox: replies from students you have not looked at yet, "I need help" first */
+const inboxHTML=J=>{const it=J.flatMap(x=>unseenReplies(x.s).map(([k,r])=>({x,k,r}))).sort((a,b)=>((b.r.kind==="help")-(a.r.kind==="help"))||(a.r.at<b.r.at?1:-1));
+  return `<h2 style="margin:0 0 8px;font-size:22px">Inbox ${it.length?`<span class="rbadge${it.some(i=>i.r.kind==="help")?" help":""}">${it.length} new</span>`:""}</h2>`+(it.length?`<ul class="inb">${it.map(i=>`<li data-sid="${esc(i.x.s.sid)}" tabindex="0"><b>${esc(i.x.s.name)}</b> <small>${esc(i.x.s.cls)} · ${short(i.r.at.slice(0,10))}</small><br><span class="flag ${i.r.kind==="help"?"bad":"good"}">${esc(REPLY[i.r.kind]||i.r.kind)}</span>${i.r.text?` “${esc(i.r.text)}”`:""}${i.r.note?`<br><small>In reply to: “${esc(i.r.note)}”</small>`:""}</li>`).join("")}</ul>`:`<p class="note" style="margin:0">No new replies.</p>`);};
+function bindInbox(){const J=classView.J||[],box=$("inbox");if(!box)return;box.innerHTML=inboxHTML(J);
+  box.querySelectorAll("li").forEach(li=>{const go=()=>{const x=J.find(x=>x.s.sid===li.dataset.sid);if(!x)return;detail(x);const d=$("sdetail");if(d)d.scrollIntoView({behavior:"smooth",block:"start"});};li.onclick=go;li.onkeydown=e=>{if(e.key==="Enter")go();};});}
 /* the parent update: effort only (never scores, wrong answers or anything about retesting), rebuilt from the latest data each time it is opened */
 function parentReport(s,j){const t=realDay(),first=s.name.split(" ")[0]||"your child",n=j.due.length;
   const doneL=j.due.filter(l=>s.days[l.day]&&s.days[l.day].done),open=j.due.find(l=>!(s.days[l.day]&&s.days[l.day].done)),tl=L.find(l=>l.date===t&&!l.bonus);
@@ -960,6 +1052,7 @@ async function detail({s,j}){const box=$("sdetail"),first=esc(s.name.split(" ")[
   <h3>Update for ${first}'s parents</h3><p class="note" style="margin-top:0">Always current when you open this page. It shows effort only: no scores and no wrong answers.</p>
   <textarea id="prt" readonly rows="9" style="width:100%;font:inherit;font-size:16px;padding:10px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink)">${esc(parentReport(s,j))}</textarea>
   <p><button class="btn gold" id="prc">Copy for WhatsApp</button></p>
+  <h3>Progress card for ${first}</h3><p class="note" style="margin-top:0">A calendar picture to send on WhatsApp, with a message for ${first} and one for the parents.</p>${cardRow({s,j},null)}
   <h3>Send ${first} a note</h3><p class="note" style="margin-top:0">It shows at the top of their route next time they open Kevin's Lunch${ms.length>1?", on every device they have used":""}, with buttons to reply. Things you could mention:</p>
   <div class="btnrow" id="chips">${j.praise.map(p=>`<button class="btn ghost" type="button">${esc(p)}</button>`).join("")||'<span class="note">Nothing yet: they have not started.</span>'}</div>
   <textarea id="ntxt" rows="3" style="width:100%;margin-top:10px;font:inherit;font-size:17px;padding:10px;border-radius:12px;border:2px solid var(--line)" placeholder="Write your note in your own words…"></textarea>
@@ -972,7 +1065,8 @@ async function detail({s,j}){const box=$("sdetail"),first=esc(s.name.split(" ")[
    <p><button class="btn ghost" id="gdo">Group as one student</button></p>`:""}`:""}
   ${live&&ms.length===1?`<p style="margin-top:22px"><button class="btn ghost" id="sDel">Remove ${first} from the class list</button></p><p class="note">For test runs or someone who isn't in your classes. If they open Kevin's Lunch again, they reappear.</p>`:""}</div>`;
   /* opening the panel counts as seeing the replies */
-  if(newKeys.length&&live){KLCloud.replySeen(sids,newKeys).then(()=>{const t=new Date().toISOString();s.replySeen={...(s.replySeen||{})};newKeys.forEach(k=>s.replySeen[k]=t);ms.forEach(m=>{m.replySeen={...(m.replySeen||{})};newKeys.forEach(k=>m.replySeen[k]=t);});const tr=document.querySelector(`tr[data-sid="${CSS.escape(s.sid)}"] .rbadge`);if(tr)tr.remove();});}
+  if(newKeys.length&&live){KLCloud.replySeen(sids,newKeys).then(()=>{const t=new Date().toISOString();s.replySeen={...(s.replySeen||{})};newKeys.forEach(k=>s.replySeen[k]=t);ms.forEach(m=>{m.replySeen={...(m.replySeen||{})};newKeys.forEach(k=>m.replySeen[k]=t);});const tr=document.querySelector(`tr[data-sid="${CSS.escape(s.sid)}"] .rbadge`);if(tr)tr.remove();bindInbox();});}
+  bindCards(box);
   if($("sDel"))$("sDel").onclick=async()=>{const b=$("sDel");if(!b.dataset.sure){b.dataset.sure=1;b.textContent="Tap again to remove "+s.name;return;}await KLFB.removeStudent(s.sid);toast("Removed.");classView();};
   box.querySelectorAll("#chips .btn").forEach(b=>b.onclick=()=>{const ta=$("ntxt"),add=b.textContent;ta.value=(ta.value?ta.value.trim()+" ":"")+add.charAt(0).toUpperCase()+add.slice(1)+".";ta.focus();});
   $("prc").onclick=async()=>{const t=$("prt").value;try{await navigator.clipboard.writeText(t);}catch(e){$("prt").select();document.execCommand("copy");}toast("Copied. Paste it into WhatsApp.");};
