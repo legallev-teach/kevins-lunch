@@ -378,6 +378,8 @@ function cloudSave(){if(window.KLFB)KLFB.queue();}   /* Firebase (module script 
 function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
 
 const today=()=>(S.teacher&&S.fakeToday)||ymd(new Date());
+/* the class dashboard always uses the real date: "Pretend today is" is only for previewing lessons */
+const realDay=()=>ymd(new Date());
 const preview=()=>!!(S.teacher&&S.allOpen);
 const open=l=>l.bonus?bonusOpen():preview()||today()>=l.date||early(l);
 /* working ahead (Andrew, 13 Dec): finishing a lesson whose date has come opens the NEXT lesson early. Never more than one ahead. */
@@ -831,7 +833,7 @@ async function noteCard(){const box=$("notebox");if(!box)return;const ns=(await 
   box.querySelectorAll("[data-note]").forEach(c=>{const n=ns.find(x=>x.id===c.dataset.note);c.querySelectorAll("[data-r]").forEach(b=>b.onclick=async()=>{c.querySelectorAll("button").forEach(x=>x.disabled=true);
     await KLCloud.reply(n,b.dataset.r,c.querySelector(".rtxt").value.trim());noteCard();toast(b.dataset.r==="help"?"Sent. Mr. Legall will see that you need help.":"Sent to Mr. Legall.");});});}
 /* ---------- grouping: several records of one student shown as one (link only: nothing is deleted or overwritten) ---------- */
-function streakOf(done){let s=0;const t=today();for(const l of L.filter(l=>l.date<=t).reverse()){if(done[l.day]&&done[l.day]<=l.date)s++;else if(l.date===t)continue;else break;}return s;}
+function streakOf(done){let s=0;const t=realDay();for(const l of L.filter(l=>l.date<=t).reverse()){if(done[l.day]&&done[l.day]<=l.date)s++;else if(l.date===t)continue;else break;}return s;}
 /* time for one lesson across records: active minutes are merged (two devices open in the same minute count once);
    time saved before minutes were recorded (before 16 Dec) cannot be lined up, so it is added */
 function groupTime(ms,d){const mins={};let legacy=0;
@@ -856,7 +858,7 @@ const refused=e=>/permission/i.test(String(e&&(e.code||e.message)||e))?"Firebase
 const unseenReplies=s=>Object.entries(s.replies||{}).filter(([k])=>!(s.replySeen||{})[k]);
 const normName=n=>String(n||"").toLowerCase().replace(/[^a-z]/g,"");
 /* what the dashboard says about one student */
-function judge(s){const t=today(),due=L.filter(l=>!l.bonus&&l.date<=t),doneN=due.filter(l=>s.days[l.day]&&s.days[l.day].done).length,behind=due.length-doneN;
+function judge(s){const t=realDay(),due=L.filter(l=>!l.bonus&&l.date<=t),doneN=due.filter(l=>s.days[l.day]&&s.days[l.day].done).length,behind=due.length-doneN;
   const gap=s.last?Math.round((parse(t)-parse(s.last))/864e5):null;const pts=Object.values(s.days).reduce((a,d)=>a+(d.pts||0),0),max=Object.values(s.days).reduce((a,d)=>a+(d.max||0),0),pc=max?Math.round(pts/max*100):0,time=Object.values(s.days).reduce((a,d)=>a+(d.time||0),0);
   const flags=[];if(!s.last)flags.push(["Not started yet","bad"]);else if(gap>=3)flags.push(["Not seen for "+gap+" days","bad"]);
   if(behind>=2)flags.push(["Behind by "+behind+" lessons","bad"]);else if(behind===1)flags.push(["1 lesson to catch up","mid"]);
@@ -865,7 +867,7 @@ function judge(s){const t=today(),due=L.filter(l=>!l.bonus&&l.date<=t),doneN=due
   if(lastDone)praise.push(`you finished Day ${lastDone.day}, ${lastDone.title}`);if(s.streak>=2)praise.push(`you are on a ${s.streak}-day streak`);if(pc>=75&&doneN)praise.push(`you earned ${pc}% of the points so far`);if(s.cleared)praise.push(`you went back and got ${s.cleared} missed question${s.cleared>1?"s":""} right`);
   if(behind>=1)praise.push(`Day ${due.find(l=>!(s.days[l.day]&&s.days[l.day].done)).day} is waiting for you`);
   return {due,doneN,behind,gap,pc,time,flags,praise,need:flags.some(f=>f[1]==="bad")};}
-async function classView(){cur=null;refreshBar();$("app").innerHTML=`<div class="wrap sec"><p>Loading the class…</p></div>`;const res=await KLCloud.students();if(res.denied)return teacherGate();const live=res.live,t=today(),due=L.filter(l=>!l.bonus&&l.date<=t);
+async function classView(){cur=null;refreshBar();$("app").innerHTML=`<div class="wrap sec"><p>Loading the class…</p></div>`;const res=await KLCloud.students();if(res.denied)return teacherGate();const live=res.live,t=realDay(),due=L.filter(l=>!l.bonus&&l.date<=t);
   /* one row per student: records linked by groupId are combined; the teacher's own record is not a student */
   const G={};res.list.filter(s=>!(live&&s.you)).forEach(s=>{const k=s.groupId||s.sid;(G[k]=G[k]||[]).push(s);});const list=Object.values(G).map(combine);
   /* hidden students (test runs): kept on this device only; they still save, they just don't show here */
@@ -876,7 +878,7 @@ async function classView(){cur=null;refreshBar();$("app").innerHTML=`<div class=
   const row=({s,j})=>`<tr data-sid="${esc(s.sid)}" tabindex="0"><th>${esc(s.name)}${s.you?' <span class="tag">you, this device</span>':""}${s.demo?' <span class="tag">sample</span>':""}${(s.members||[]).length>1?' <span class="tag">'+s.members.length+' records grouped</span>':""}${rbadge(s)}<br><small>${esc(s.cls)}</small></th>
     <td><span class="dots">${due.map(l=>{const d=s.days[l.day];return `<i class="${d&&d.done?"y":d?"p":"n"}" title="Day ${l.day}: ${d&&d.done?"done":d?"started":"not started"}"></i>`;}).join("")}</span><br><small>${j.doneN} of ${due.length} done</small></td>
     <td>${j.doneN?j.pc+"%":"–"}</td><td>${s.streak}</td><td>${s.last?short(s.last):"never"}</td><td>${fmtT(j.time)}</td><td>${j.flags.map(([f,c])=>`<span class="flag ${c}">${f}</span>`).join(" ")||"–"}</td><td><button class="btn ghost hidb" data-hide="${esc(s.sid)}" style="min-height:36px;padding:4px 12px;font-size:15px">${HID.includes(s.sid)?"Show":"Hide"}</button></td></tr>`;
-  $("app").innerHTML=`<section class="band"><div class="wrap"><p class="kick">Teacher · ${nice(t)}</p><h1>Class dashboard</h1><p>${todayL?`Today is Day ${todayL.day}: ${esc(todayL.title)}.`:"No lesson today."} Tap a student to see more and send them a note.</p>
+  $("app").innerHTML=`<section class="band"><div class="wrap"><p class="kick">Teacher · ${nice(t)}</p><h1>Class dashboard</h1>${S.fakeToday?`<p class="note">This page uses the real date. Your "Pretend today is" setting only changes the lessons you see.</p>`:""}<p>${todayL?`Today is Day ${todayL.day}: ${esc(todayL.title)}.`:"No lesson today."} Tap a student to see more and send them a note.</p>
   <div class="stats"><div><b>${active} / ${J.length}</b><span>opened it today</span></div><div><b>${avg}</b><span>lessons done (average)</span></div><div><b>${due.length}</b><span>lessons open so far</span></div><div><b>${nudge}</b><span>need a nudge</span></div></div></div></section>
   <div class="wrap sec">${live?`<p class="note" style="margin-top:0">Live from Firebase: every student who has signed in. ${esc(KLFB.who())} · <button class="linkish" id="tOut">Sign out of Google on this device</button></p>`:`<div class="info" style="margin-bottom:14px"><b>Offline preview</b>Right now this page can only see progress saved on this device: your own test run (marked "you, this device") and five sample students to show how it will look. When this device can reach Firebase, every student's real progress appears here instead.${window.KLFB&&KLFB.err?`<br><small>Reason: ${esc(KLFB.err)}</small>`:""}</div>`}
   <div style="overflow-x:auto"><table class="tbl dash"><tr><th>Student</th><th>Lessons</th><th>Score</th><th>Streak</th><th>Last seen</th><th>Time</th><th>Notes for you</th><th></th></tr>${J.sort((a,b)=>(b.help-a.help)||((b.unread>0)-(a.unread>0))||(b.j.need-a.j.need)||(a.s.name>b.s.name?1:-1)).map(row).join("")}</table></div>
@@ -889,7 +891,7 @@ async function classView(){cur=null;refreshBar();$("app").innerHTML=`<div class=
   $("app").querySelectorAll("tr[data-sid]").forEach(tr=>{const go=()=>detail(J.find(x=>x.s.sid===tr.dataset.sid));tr.onclick=go;tr.onkeydown=e=>{if(e.key==="Enter")go();};});
   if(classView.open){const x=J.find(x=>x.s.sid===classView.open);classView.open=null;if(x)detail(x);}}
 /* the parent update: effort only (never scores, wrong answers or anything about retesting), rebuilt from the latest data each time it is opened */
-function parentReport(s,j){const t=today(),first=s.name.split(" ")[0]||"your child",n=j.due.length;
+function parentReport(s,j){const t=realDay(),first=s.name.split(" ")[0]||"your child",n=j.due.length;
   const doneL=j.due.filter(l=>s.days[l.day]&&s.days[l.day].done),open=j.due.find(l=>!(s.days[l.day]&&s.days[l.day].done)),tl=L.find(l=>l.date===t&&!l.bonus);
   const lines=[`*Kevin's Lunch update for ${first}* (${nice(t)})`,""];
   const mins=Math.max(1,Math.round(j.time/60));
