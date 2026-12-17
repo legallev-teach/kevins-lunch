@@ -211,7 +211,7 @@ footer button{background:none;border:0;text-decoration:underline;color:var(--sof
 /* reasoning activities */
 .sub{font-weight:800;color:var(--soft);margin:14px 0 6px}
 .opt.sel{border-color:var(--tone);background:color-mix(in srgb,var(--tone) 15%,var(--bg))}
-.built{min-height:70px;border:3px dashed color-mix(in srgb,var(--tone) 50%,var(--line));border-radius:16px;padding:10px;display:grid;gap:8px;margin:10px 0}
+.built{min-height:130px;background:color-mix(in srgb,var(--tone) 6%,transparent);border:3px dashed color-mix(in srgb,var(--tone) 50%,var(--line));border-radius:16px;padding:10px;display:grid;gap:8px;margin:10px 0}
 .built .ph{color:var(--soft);margin:6px 4px}
 .pool{display:grid;gap:8px}
 .tile{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;padding:10px 12px;border-radius:14px;border:2px solid var(--line);background:var(--card);font-size:17px;font-weight:700;min-height:50px}
@@ -221,7 +221,7 @@ footer button{background:none;border:0;text-decoration:underline;color:var(--sof
 .tile:disabled .grip{display:none}
 .built .tile{transition:transform .15s;-webkit-user-select:none;user-select:none}
 .built .tile.drag{transition:none;position:relative;z-index:3;box-shadow:0 10px 24px rgba(0,0,0,.25);cursor:grabbing}
-.tile .tn{flex:none;width:28px;height:28px;border-radius:50%;background:var(--tone);color:#fff;display:grid;place-items:center;font-size:15px}
+.tile .tn{flex:none;width:18px;height:18px;border-radius:50%;border:1.5px solid var(--soft);background:transparent;color:var(--soft);display:grid;place-items:center;font-size:11px;font-weight:800;margin-top:2px}
 .tile.ok{border-color:var(--ok);background:var(--okbg)}.tile.no{border-color:var(--bad);background:var(--badbg)}
 .tile.ok .tn{background:var(--ok)}.tile.no .tn{background:var(--bad)}
 ol.model{margin:6px 0;padding-left:22px}
@@ -477,7 +477,7 @@ function renderQ(box,id,q,day,label,base){
       b.onpointerup=b.onpointercancel=()=>{b.onpointermove=b.onpointerup=b.onpointercancel=null;if(!on)return;
         dragged=true;setTimeout(()=>dragged=false,80);const [v]=placed.splice(from,1);placed.splice(to,0,v);draw();};
     };};
-    const draw=()=>{built.innerHTML=placed.length?placed.map((i,k)=>`<button class="tile in" data-i="${i}"><span class="tn">${k+1}</span><span class="tx">${all[i]}</span><span class="grip" title="Drag to move" aria-hidden="true">⠿</span></button>`).join(""):`<p class="ph">Your explanation will build up here.</p>`;
+    const draw=()=>{built.innerHTML=placed.length?placed.map((i,k)=>`<button class="tile in" data-i="${i}"><span class="tn">${k+1}</span><span class="tx">${all[i]}</span><span class="grip" title="Drag to move" aria-hidden="true">⠿</span></button>`).join(""):`<p class="ph"><b>Build your explanation here.</b> Tap the cards in order. Each one lands in this box with a small number, 1, 2, 3, and so on.</p>`;
       built.querySelectorAll(".tile").forEach(b=>{b.onclick=()=>{if(dragged)return;placed=placed.filter(x=>x!==+b.dataset.i);draw();};drag(b);});
       pool.forEach(b=>b.hidden=placed.includes(+b.dataset.i));chk.disabled=placed.length<2;};
     const finish=pk=>{
