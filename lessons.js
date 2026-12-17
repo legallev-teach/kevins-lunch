@@ -1233,7 +1233,7 @@ ${myth("Brown sugar is much healthier than white sugar.","d4m1")}</section>
 <div class="card" data-q="d4x1" data-label="Connect it: required"></div>
 <div class="card" data-q="d4x2" data-label="Connect it: required"></div>
 <div class="card" data-q="d4tr1" data-label="Transfer it: a new germ"></div>
-${say3("body-building food","amino acids joined by ribosomes into new protein","proteins are needed for growth and repair of tissues")}
+<style>@keyframes pbox{0%,100%{box-shadow:0 0 0 0 rgba(255,201,60,0)}50%{box-shadow:0 0 0 7px rgba(255,201,60,.5)}}.pbox{border-radius:14px;animation:pbox 1.6s ease-in-out 3}@media (prefers-reduced-motion:reduce){.pbox{animation:none}}</style><div class="pbox">${say3("body-building food","amino acids joined by ribosomes into new protein","proteins are needed for growth and repair of tissues")}</div>
 <div class="real"><b>See it now: protein shakes</b>Gym fans drink protein shakes after training. Exercise makes tiny tears in muscle fibres. To repair them, muscle cells need amino acids, which their ribosomes join into new muscle protein. But the body cannot store extra amino acids. Whatever is not used is broken down by the liver (you will see how on Day 7), so more protein than you need does not mean more muscle. Rice and peas with chicken already gives most teenagers enough.</div></section>
 
 <section class="step" data-t="Water and fibre" data-s="Understand"><p class="bridge"><b>You just</b> followed nutrients into Kevin's cells. <b>Now:</b> what do water and fibre do, with no energy at all?</p><h2>The two that give no energy</h2><p class="big">Water and fibre release no energy at all, but Kevin would be in serious trouble without them.</p>
