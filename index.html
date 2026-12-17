@@ -462,7 +462,7 @@ function renderQ(box,id,q,day,label,base){
   }
   if(t==="tiles"){
     const all=q.tiles.concat(q.traps||[]),n=q.tiles.length,order=shuffled(all.length,id);
-    box.innerHTML=tag+`<p class="qq">${q.q}</p><p class="note">Tap the tiles in the right order to build the full explanation. Careful: ${q.traps&&q.traps.length>1?"some tiles are traps":"one tile is a trap"}. Tap a tile in your answer to send it back. To change the order, drag a tile up or down by its ⠿ handle.</p>${hintHTML(q,base)}<div class="built"></div><div class="pool">${order.map(i=>`<button class="tile" data-i="${i}">${all[i]}</button>`).join("")}</div><p style="margin-top:12px"><button class="btn chk" disabled>Check my explanation</button></p><div class="why" hidden></div>`;
+    box.innerHTML=tag+`<p class="qq">${q.q}</p><div class="note"><p style="margin:0 0 4px">Tap the tiles in the right order to build the full explanation.</p><ul style="margin:0;padding-left:20px"><li>Careful: ${q.traps&&q.traps.length>1?"some tiles are traps":"one tile is a trap"}.</li><li>Tap a tile in your answer to send it back.</li><li>To change the order, drag a tile up or down by its ⠿ handle.</li></ul></div>${hintHTML(q,base)}<div class="built"></div><div class="pool">${order.map(i=>`<button class="tile" data-i="${i}">${all[i]}</button>`).join("")}</div><p style="margin-top:12px"><button class="btn chk" disabled>Check my explanation</button></p><div class="why" hidden></div>`;
     let placed=[];const built=box.querySelector(".built"),pool=[...box.querySelectorAll(".pool .tile")],chk=box.querySelector(".chk");
     let dragged=false;
     /* drag to reorder: a mouse can drag the whole tile; a finger drags the grip, so the page still scrolls */
