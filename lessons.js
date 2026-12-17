@@ -1128,7 +1128,7 @@ const FTTUBE=(dx,lbl)=>`<g class="ftt" transform="translate(${dx} 0)">
 <g class="ftmk" fill="#fff"><ellipse cx="74" cy="160" rx="7" ry="5"/><ellipse cx="86" cy="176" rx="8" ry="5"/><ellipse cx="76" cy="192" rx="7" ry="4"/><ellipse cx="88" cy="150" rx="5" ry="4"/></g>
 <text class="ftlb" x="80" y="256" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="14" fill="#211A33">${lbl}</text></g>`;
 const FTCSS=`<style>
-.ftsvg{display:block;width:100%;max-width:340px;margin:0 auto;height:auto}
+.ftsvg{display:block;width:100%;max-width:340px;margin:0 auto;height:auto;background:#fffaf2;border-radius:14px}
 .ftsvg .ftl{transition:fill 1.4s}
 .ftsvg .ftbath,.ftsvg .ftdrop,.ftsvg .ftfz,.ftsvg .ftmk{opacity:0;transition:opacity .5s}
 .ftsvg .bath .ftbath,.ftsvg .drop .ftdrop,.ftsvg .fizz .ftfz{opacity:1}
