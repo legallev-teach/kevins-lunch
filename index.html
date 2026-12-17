@@ -329,6 +329,7 @@ textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .unhide:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .mnote{border-left:7px solid var(--gold);background:color-mix(in srgb,var(--gold) 10%,var(--card))}
 .sorth{all:unset;cursor:pointer;font:inherit;font-weight:700;white-space:nowrap;border-bottom:2px dotted currentColor}.sorth.on{color:var(--lime);border-bottom-style:solid}.sorth:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.tofin{margin:8px 0 0;padding:8px 12px;border-radius:12px;background:var(--bg);border:2px solid var(--line);font-size:16px}.tofin .ok{color:var(--lime)}.tofin .svb{display:block;font-size:14px;color:var(--soft);margin-top:2px}.svb.bad{color:#b4231f}.why{color:#a85d00}
 .inb{list-style:none;padding:0;margin:0}.inb li{padding:10px 12px;border:2px solid var(--line);border-radius:12px;margin:8px 0;cursor:pointer}.inb li:hover,.inb li:focus-visible{border-color:var(--lime)}.crow{padding:10px 0;border-top:1px solid var(--line)}.crow .btnrow{margin:6px 0}.crow .btn{min-height:40px;padding:6px 14px;font-size:16px}.cmsg{width:100%;font:inherit;font-size:16px;padding:10px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}.cname{display:block;cursor:pointer}
 .rbadge{display:inline-block;font-size:12px;font-weight:800;padding:2px 8px;border-radius:10px;background:#dbeafe;color:#1d4ed8;margin-left:4px}.rbadge.help{background:#fde3dc;color:#b33a1f}
 .rep{margin:4px 0}.rep.help b{color:#b33a1f}.replies li,.notes li{margin:8px 0}.replies small,.notes small{color:var(--soft)}.ndel,.gsep{margin-left:8px}.gopt{display:block;margin:6px 0;font-weight:600}.gopt input{width:20px;height:20px;vertical-align:middle;margin-right:6px}
@@ -416,9 +417,14 @@ function record(id,day,ok,pts,extra){
   if(!/^teach-/.test(id)){const dd=dayLog();dd.q++;if(ok)dd.c++;}
   if(!/^teach-/.test(id)){run=ok?run+1:0;const p=ptsDay(day),M=maxDay(day);if(PRAISE[run])setTimeout(()=>toast(PRAISE[run]||"Keep going!"),900);else if(M&&!isWarm(id)&&before<M/2&&p>=M/2)setTimeout(()=>toast("Halfway through today's points. Keep going!"),900);}
   tryDone(day);
-  save();refreshBar();const f=$("finish");if(f&&cur)f.innerHTML=finishHTML(cur);
+  save();refreshBar();const f=$("finish");if(f&&cur)f.innerHTML=finishHTML(cur);if(cur&&window.finStrip)finStrip();
 }
 const lessonOf=d=>ALL.find(x=>x.day===d)||{};
+/* what is still missing before a lesson counts as finished (names of the essential questions not answered yet) */
+const leftOf=d=>(lessonOf(d).mastery||[]).filter(([id])=>!S.ans[id]);
+/* "Saved to Mr. Legall": shown only when Firebase is connected; it says plainly when something has not reached him yet */
+const saveLabel=()=>{const K=window.KLFB;if(!K||!K.ready)return "";if(K.state==="saved"||!K.state)return "Saved to Mr. Legall ✓";if(K.state==="failed"||(K.since&&Date.now()-K.since>12000))return "Not sent to Mr. Legall yet. It will send when you have internet.";return "Sending to Mr. Legall…";};
+setInterval(()=>{document.querySelectorAll(".svb").forEach(e=>{const t=saveLabel();if(e.textContent!==t)e.textContent=t;e.classList.toggle("bad",/^Not sent/.test(t));});},1500);
 const progOf=d=>{const l=lessonOf(d),M=(l.mastery||[]).length,m=(l.mastery||[]).filter(([id])=>S.ans[id]).length,n=(S.nsteps||{})[d]||0,st=(S.step||{})[d]||0,any=Object.entries(S.ans).some(([id,a])=>a.day===d&&!/^teach-/.test(id));if(!any&&!st)return null;return {m,M,st:st+1,n,f:((n?(st+1)/n:0)+(M?m/M:1))/2};};
 const mastered=d=>(lessonOf(d).mastery||[]).every(([id])=>S.ans[id]);
 const missed=id=>{if(!S.review.includes(id))S.review.push(id);};
@@ -717,14 +723,14 @@ function hub(){
     const w=l.week!==wk?`<li class="wk">${esc(l.week)}</li>`:"";wk=l.week;
     const isDone=!!S.done[l.day],p=ptsDay(l.day);
     const pr=isDone?null:progOf(l.day);
-    const state=(l.date===t&&!isDone?"Today · ":"")+(!isDone&&t<l.date&&open(l)&&!preview()?"Open early: you're ahead! · ":"")+(isDone?"Done · "+ptsOf(l.day):open(l)?(l.ready?(pr?"In progress · step "+pr.st+(pr.n?" of "+pr.n:"")+" · must-do "+pr.m+" of "+pr.M+" · "+ptsOf(l.day):p?ptsOf(l.day):maxDay(l.day)?"Ready · "+maxDay(l.day)+" points to earn":"Ready"):"Being built"):"Opens "+short(l.date));
+    const state=(l.date===t&&!isDone?"Today · ":"")+(!isDone&&t<l.date&&open(l)&&!preview()?"Open early: you're ahead! · ":"")+(isDone?"Done · "+ptsOf(l.day):open(l)?(l.ready?(pr?"In progress · step "+pr.st+(pr.n?" of "+pr.n:"")+" · "+(pr.M>pr.m?(pr.M-pr.m)+" left to finish":"answered everything: open the last step")+" · "+ptsOf(l.day):p?ptsOf(l.day):maxDay(l.day)?"Ready · "+maxDay(l.day)+" points to earn":"Ready"):"Being built"):"Opens "+short(l.date));
     const inner=`<small>Day ${l.day} · ${short(l.date)}</small><strong>${esc(l.title)}</strong>${esc(l.topic)}<br><em>${state}</em>`;
     const lit=open(l),code=isDone?"d":lit?"l":"",fresh=code&&S.seen[l.day]!==code;seenNow[l.day]=code;
     return w+`<li class="stop${isDone?" done":""}${lit?" lit":""}${l.week===cw?" cw":""}${fresh?" fresh":""}${l.date===t?" now":""}" style="--c:${l.c}${fresh?`;--i:${k++}`:""}">${open(l)&&l.ready?`<a href="#day-${l.day}">${stone(isDone,l.day,pr&&pr.f)}${inner}</a>`:`${stone(isDone,l.day,pr&&pr.f)}<div class="lock">${inner}</div>`}</li>`;
   }).join("");
   const grew=done>(S.leavesSeen||0);
   $("app").innerHTML=`<section class="band hubband"><div class="wrap">${bush(done,grew)}<p class="kick">Hi ${esc(S.name.split(" ")[0])} · ${esc(S.cls)}</p><h1>Kevin's Lunch</h1><p>${st>1?`${st} days in a row. Keep it going!`:done?"Every lesson you finish makes January easier.":"About 40 minutes a day. You can do this."}</p>
-  <div class="stats"><div><b>${done} / ${ALL.length}</b><span>lessons done</span></div><div><b>${st}</b><span>day streak</span></div><div><b>${total}</b><span>points</span></div><div><b>${fmtT(time)}</b><span>studied</span></div></div></div></section>
+  <p class="note svb" style="margin:6px 0 0;color:inherit;opacity:.9"></p><div class="stats"><div><b>${done} / ${ALL.length}</b><span>lessons done</span></div><div><b>${st}</b><span>day streak</span></div><div><b>${total}</b><span>points</span></div><div><b>${fmtT(time)}</b><span>studied</span></div></div></div></section>
   <div class="wrap sec"><div id="notebox"></div><div id="gbox"></div><div id="prelim"><div class="unrow"><button class="unhide" id="unhide" hidden aria-label="Bring back the cards you swiped away" title="Bring them back!"><i class="zan" aria-hidden="true"></i><span class="ubadge"></span></button></div>${bonusCard()}${todayCard()}</div><p class="note">Each lesson shows the points you earned out of the points it offers. Points come from correct first answers, from making predictions, and from checking your own writing. Questions you miss come back in a later warm-up as a second chance, and warm-up points are bonus points. Finish every step to complete a lesson. Weekends and holidays never break your streak.</p><ol class="route">${stops}${bonusStop()}${journeyStop()}</ol></div>`;
   if(allDone()&&!S.journeySeen){S.journeySeen=today();save();setTimeout(()=>{location.hash="#journey";},700);}
   noteCard();gCard();prelim();
@@ -753,14 +759,15 @@ function finishHTML(l){
   const p=ptsDay(l.day),st=streak(),left=(l.mastery||[]).filter(([id])=>!S.ans[id]);
   const of=maxDay(l.day)?`<span class="note" style="display:block;margin-top:-4px">out of ${maxDay(l.day)} points</span>`:"";
   if(S.done[l.day])return `<span class="pts">${p}</span>${of}<h3>Lesson complete!</h3><p>${S.done[l.day]<=l.date&&st>1?`That's ${st} days in a row. `:""}You did it. See you at the next stop.</p>${l.can?`<p style="margin:6px 0 0"><b>What you can do now:</b></p><ul class="cando">${l.can.map(c=>`<li>${c}</li>`).join("")}</ul>`:""}${(()=>{const k=L.indexOf(l),nx=k>=0?L[k+1]:null;return nx&&nx.ready&&!S.done[nx.day]&&today()<nx.date&&open(nx)?`<a class="btn" href="#day-${nx.day}" style="margin-right:8px">Keep going: Day ${nx.day} is open early</a>`:"";})()}<a class="btn gold" href="#">Back to the path</a><p class="note" style="margin-top:10px">Finished early? Practise with quick quizzes and flashcards in <a href="hsb-recall.html">HSB Recall</a>.</p>`;
-  return `<span class="pts">${p}</span>${of}<h3>Almost there</h3><p>To complete this lesson, finish everything not saying “done” below. Click to go.</p><ul class="todo">${(l.mastery||[]).map(([id,n])=>`<li class="${S.ans[id]?"ok":""}">${S.ans[id]?"Done: ":""}<a href="#" data-go="${id}">${n}</a></li>`).join("")}</ul>`;
+  const lf=leftOf(l.day);
+  return `<span class="pts">${p}</span>${of}<h3>Nearly finished</h3><p>You have <b>${lf.length} thing${lf.length>1?"s":""} left</b> in this lesson. When you finish ${lf.length>1?"them":"it"}, the lesson counts as done and Mr. Legall sees it. Tap one to go straight to it:</p><ul class="todo">${lf.map(([id,n])=>`<li><a href="#" data-go="${id}">${n}</a></li>`).join("")}</ul>`;
 }
 function lesson(l,jump){
   cur=l;document.documentElement.style.setProperty("--tone",l.c);refreshBar();teacherBar();
   const warm=warmItems(l);
   const steps=(warm.length?`<section class="step" data-t="Warm-up"><h2>Warm-up</h2><p class="big">Let's wake up your brain with a few things from earlier lessons.</p>${warm.map((w,i)=>`<div class="card" data-w="${i}"></div>`).join("")}</section>`:"")+l.html();
   $("app").innerHTML=`<section class="band"><div class="wrap"><p class="kick">${l.bonus?"Bonus day · finish it by "+nice(l.date):"Day "+l.day+" · "+nice(l.date)}</p><h1>${esc(l.title)}</h1>${l.prev?`<p class="mrl" style="font-style:normal"><b>Previously:</b> ${l.prev}</p>`:""}<p>${l.intro}</p>${l.note?`<p class="mrl"><b>From Mr. Legall:</b> ${l.note}</p>`:""}</div></section>
-  <div class="wrap"><div class="chain" id="chain"></div><div class="chainfo" id="chainfo" hidden></div><div class="dots" id="dots"></div><div class="sprog" id="sprog"></div><div id="steps">${steps}</div><div class="nav"><button class="btn ghost" id="prev">‹ Back</button><button class="btn" id="next">Next ›</button></div><div class="card done-card" id="finish" hidden></div><details class="rep"><summary>Something wrong or confusing? Tell Mr. Legall</summary><textarea id="repT" aria-label="Your report" placeholder="What happened? Which question or picture? Anything helps."></textarea><button class="btn ghost" id="repGo">Send to Mr. Legall</button></details><a class="glink" href="#glossary-${l.day}">Tricky words from this lesson: the glossary</a></div>`;
+  <div class="wrap"><div class="chain" id="chain"></div><div class="chainfo" id="chainfo" hidden></div><div class="dots" id="dots"></div><div class="sprog" id="sprog"></div><div class="tofin" id="tofin"></div><div id="steps">${steps}</div><div class="nav"><button class="btn ghost" id="prev">‹ Back</button><button class="btn" id="next">Next ›</button></div><div class="card done-card" id="finish" hidden></div><details class="rep"><summary>Something wrong or confusing? Tell Mr. Legall</summary><textarea id="repT" aria-label="Your report" placeholder="What happened? Which question or picture? Anything helps."></textarea><button class="btn ghost" id="repGo">Send to Mr. Legall</button></details><a class="glink" href="#glossary-${l.day}">Tricky words from this lesson: the glossary</a></div>`;
   document.querySelectorAll("[data-w]").forEach(b=>{const w=warm[+b.dataset.w];renderQ(b,w.id,w.q,l.day,w.label,w.base);});
   document.querySelectorAll("[data-q]").forEach(b=>{const id=b.dataset.q;renderQ(b,id,l.qs[id],l.day,b.dataset.label);});
   const W={};curFill={};const K={day:l.day,award:(id,ok,pts,extra)=>record(id,l.day,ok,pts,extra),result:id=>S.ans[id],toast,worth:(k,n,f)=>{W[k]=n;if(f)curFill[k]=f;}};
@@ -771,6 +778,12 @@ function lesson(l,jump){
   S.max=S.max||{};S.max[l.day]=qmax+Object.values(W).reduce((a,b)=>a+b,0);S.nsteps=S.nsteps||{};S.nsteps[l.day]=st.length;save();refreshBar();
   let i=Math.min(S.step[l.day]||0,st.length-1);
   if(jump){const k=st.findIndex(s=>s.dataset.t===jump);if(k>=0)i=k;}
+  window.finStrip=()=>{const el=$("tofin");if(!el||!cur||cur!==l)return;const lf=leftOf(l.day),isD=!!S.done[l.day],last=i===st.length-1,sv=`<span class="svb"></span>`;
+    if(isD)el.innerHTML=`<b class="ok">Lesson finished ✓</b> ${sv}`;
+    else if(lf.length)el.innerHTML=`<b>To finish this lesson: ${lf.length} thing${lf.length>1?"s":""} left.</b> <button type="button" class="linkish" id="tfgo">Take me to the next one</button> ${sv}`;
+    else el.innerHTML=`<b>Everything is answered.</b> ${last?"":`<button type="button" class="linkish" id="tfend">Go to the last step to finish</button>`} ${sv}`;
+    const a=$("tfgo");if(a)a.onclick=()=>{const el2=document.querySelector('[data-q="'+lf[0][0]+'"]'),k=st.findIndex(x=>x.contains(el2));if(k>=0)go(k);};
+    const b=$("tfend");if(b)b.onclick=()=>go(st.length-1);};
   const go=n=>{
     i=Math.max(0,Math.min(st.length-1,n));S.step[l.day]=Math.max(S.step[l.day]||0,i);tryDone(l.day);save();refreshBar();
     st.forEach((s,k)=>s.classList.toggle("on",k===i));
@@ -778,7 +791,7 @@ function lesson(l,jump){
     $("dots").querySelectorAll(".dotb").forEach(d=>d.onclick=()=>go(+d.dataset.k));
     $("sprog").innerHTML=`<span>Step ${i+1} of ${st.length}</span><span class="tr"><i style="width:${Math.round((i+1)/st.length*100)}%"></i></span>`;$("steps").dataset.cur=st[i].dataset.t||"";
     $("prev").style.visibility=i?"visible":"hidden";
-    const last=i===st.length-1;$("next").hidden=last;if(!last)$("next").textContent="Next part: "+(st[i+1].dataset.t||"")+" ›";$("finish").hidden=!last;$("finish").innerHTML=finishHTML(l);
+    const last=i===st.length-1;$("next").hidden=last;if(!last)$("next").textContent="Next part: "+(st[i+1].dataset.t||"")+" ›";$("finish").hidden=!last;$("finish").innerHTML=finishHTML(l);finStrip();
     $("finish").querySelectorAll("[data-go]").forEach(a=>a.onclick=e=>{e.preventDefault();const el=document.querySelector('[data-q="'+a.dataset.go+'"]');const k=st.findIndex(x=>x.contains(el));if(k>=0)go(k);});
     $("dots").scrollIntoView({block:"start"});window.scrollBy(0,-70);
     if(st[i].dataset.enter&&l.enter)l.enter(st[i].dataset.enter,K);
@@ -813,7 +826,7 @@ function route(){
    KLCloud is the one place that talks to storage. Today it uses this device only (your own progress plus sample students).
    When Firebase is connected, these four functions read and write Firebase instead; nothing else changes. */
 if(!S.sid){S.sid="s"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
-function summary(){const days={};ALL.forEach(l=>{const p=ptsRaw(l.day),st=(S.step||{})[l.day];if(p||S.done[l.day]||st!=null)days[l.day]={done:S.done[l.day]||"",pts:ptsDay(l.day),max:maxDay(l.day),time:S.time[l.day]||0,step:st||0,nsteps:(S.nsteps||{})[l.day]||0};});
+function summary(){const days={};ALL.forEach(l=>{const p=ptsRaw(l.day),st=(S.step||{})[l.day];if(p||S.done[l.day]||st!=null)days[l.day]={done:S.done[l.day]||"",pts:ptsDay(l.day),max:maxDay(l.day),time:S.time[l.day]||0,step:st||0,nsteps:(S.nsteps||{})[l.day]||0,...(S.done[l.day]?{}:{left:leftOf(l.day).map(x=>x[1]),end:reachedEnd(l.day)})};});
   const missed=[...new Set([...(S.review||[]),...(S.twice||[])])].map(id=>{const a=S.ans[id]||{},l=ALL.find(x=>x.qs&&x.qs[id]);return l?{day:l.day,id,q:String(l.qs[id].q||"").replace(/<[^>]+>/g,"").slice(0,110)}:null;}).filter(Boolean);
   const wrong=Object.entries(S.ans).filter(([id,a])=>!isWarm(id)&&a.ok===false).length,right=Object.entries(S.ans).filter(([id,a])=>!isWarm(id)&&a.ok===true).length;
   return {sid:S.sid,name:S.name||"",cls:S.cls||"",last:S.lastOpen||"",streak:streak(),days,missed,wrong,right,cleared:Object.keys(S.ans).filter(id=>/^r\d+\|/.test(id)&&S.ans[id].ok).length,reports:(S.reports||[]).length,you:true};}
@@ -868,7 +881,8 @@ function combine(ms,root){
   dset.forEach(d=>{const ds=ms.map(m=>(m.days||{})[d]).filter(Boolean),max=Math.max(0,...ds.map(x=>x.max||0));
     let pts=Object.values(first).filter(a=>a.day===d).reduce((t,a)=>t+(a.pts||0),0);if(max)pts=Math.min(pts,max);
     const dd=ds.map(x=>x.done).filter(Boolean).sort();
-    days[d]={done:dd[0]||"",pts,max,time:groupTime(ms,d),step:Math.max(0,...ds.map(x=>x.step||0)),nsteps:Math.max(0,...ds.map(x=>x.nsteps||0))};});
+    const lefts=ds.map(x=>x.left),left=lefts.length&&lefts.every(Array.isArray)?lefts.reduce((a,b)=>a.filter(x=>b.includes(x))):undefined,end=ds.some(x=>x.end)?true:ds.some(x=>x.end===false)?false:undefined;
+    days[d]={done:dd[0]||"",pts,max,time:groupTime(ms,d),left,end,step:Math.max(0,...ds.map(x=>x.step||0)),nsteps:Math.max(0,...ds.map(x=>x.nsteps||0))};});
   const done={};Object.entries(days).forEach(([d,x])=>{if(x.done)done[d]=x.done;});
   const seen=new Set(),missed=ms.flatMap(m=>m.missed||[]).filter(x=>!seen.has(x.id)&&seen.add(x.id));
   return {...P,sid:root||P.groupId||P.sid,days,streak:streakOf(done),last:ms.map(m=>m.last||"").sort().pop(),missed,cleared:Math.max(0,...ms.map(m=>m.cleared||0)),
@@ -1047,7 +1061,7 @@ async function detail({s,j}){const box=$("sdetail"),first=esc(s.name.split(" ")[
   box.innerHTML=`<div class="card" style="margin-top:16px"><h2 style="margin-top:0">${esc(s.name)} <small style="font-size:15px;color:var(--soft)">${esc(s.cls)}</small></h2>
   ${ms.length>1?`<p class="note" style="margin-top:0">${ms.length} records grouped as one student. Scores count only the first try at each question.</p>`:""}
   ${Object.keys(reps).length?`<h3>Replies from ${first}</h3><ul class="replies">${Object.entries(reps).sort((a,b)=>((b[1].kind==="help")-(a[1].kind==="help"))||(a[1].at<b[1].at?1:-1)).map(([k,r])=>`<li>${rep(k)}<small>To your note: “${esc(r.note||"")}”</small></li>`).join("")}</ul>`:""}
-  <div style="overflow-x:auto"><table class="tbl"><tr><th>Lesson</th><th>Status</th><th>Points</th><th>Time</th></tr>${j.due.map(l=>{const d=s.days[l.day];return `<tr><th>Day ${l.day}: ${esc(l.title)}</th><td>${d&&d.done?"Done "+short(d.done):d?"Started (step "+(d.step+1)+(d.nsteps?" of "+d.nsteps:"")+")":"Not started"}</td><td>${d?d.pts+(d.max?" / "+d.max:""):"–"}</td><td>${d?fmtT(d.time):"–"}</td></tr>`;}).join("")}</table></div>
+  <div style="overflow-x:auto"><table class="tbl"><tr><th>Lesson</th><th>Status</th><th>Points</th><th>Time</th></tr>${j.due.map(l=>{const d=s.days[l.day];return `<tr><th>Day ${l.day}: ${esc(l.title)}</th><td>${d&&d.done?"Done "+short(d.done):d?"Started (step "+(d.step+1)+(d.nsteps?" of "+d.nsteps:"")+")"+(d.left&&d.left.length?`<br><small class="why">Not done yet: ${d.left.length} thing${d.left.length>1?"s":""} left (${d.left.map(esc).join("; ")})</small>`:d.left&&!d.end?'<br><small class="why">Everything answered, but has not reached the last step</small>':""):"Not started"}</td><td>${d?d.pts+(d.max?" / "+d.max:""):"–"}</td><td>${d?fmtT(d.time):"–"}</td></tr>`;}).join("")}</table></div>
   <h3>Questions still to get right</h3>${s.missed.length?`<ul>${s.missed.map(m=>`<li><b>Day ${m.day}:</b> ${esc(m.q)}…</li>`).join("")}</ul><p class="note">These come back to the student as second chances in their warm-ups. If the same idea keeps coming up, it may be worth a word in class.</p>`:"<p>None right now.</p>"}
   <h3>Update for ${first}'s parents</h3><p class="note" style="margin-top:0">Always current when you open this page. It shows effort only: no scores and no wrong answers.</p>
   <textarea id="prt" readonly rows="9" style="width:100%;font:inherit;font-size:16px;padding:10px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink)">${esc(parentReport(s,j))}</textarea>
@@ -1169,7 +1183,7 @@ const KLFB = window.KLFB = {
   ready: false,
   anon: () => !!(user && user.isAnonymous),
   who: () => user ? (user.isAnonymous ? "Signed in anonymously" : "Signed in as " + (user.email || "Google user")) : "Not signed in",
-  queue() { clearTimeout(timer); timer = setTimeout(push, 4000); },
+  queue() { KLFB.rev = (KLFB.rev || 0) + 1; KLFB.state = 'saving'; KLFB.since = KLFB.since || Date.now(); clearTimeout(timer); timer = setTimeout(push, 4000); },
   flush() { clearTimeout(timer); return push(); },
   students, sendNote, notesFor, markRead, deleteNote, reply, replySeen, setGroup, linkGoogle, googleSignIn, signOut,
   findName, saveName, claim, backfillNames,
@@ -1304,7 +1318,7 @@ async function push() {
   if (!KLFB.ready || !user || adopting) return;
   const S = KL.S;
   if (!S.name) return;                                                          /* nothing to save before the student gives their name */
-  const uid = user.uid, batch = F.writeBatch(db), now = F.serverTimestamp();
+  const rev0 = KLFB.rev || 0, uid = user.uid, batch = F.writeBatch(db), now = F.serverTimestamp();
   S.dsync = S.dsync || {};
   for (const [date, d] of Object.entries(S.daily || {})) {
     const was = S.dsync[date] || { q: 0, c: 0, s: 0 };
@@ -1326,7 +1340,7 @@ async function push() {
   batch.set(F.doc(db, "students", uid), rec, { merge: true });
   KL.saveLocal();
   firstPush = false;
-  try { await batch.commit(); } catch (e) { console.warn("Online save failed; it stays on this device", e); }
+  try { await batch.commit(); if ((KLFB.rev || 0) === rev0) { KLFB.state = 'saved'; KLFB.since = 0; } } catch (e) { KLFB.state = 'failed'; console.warn("Online save failed; it stays on this device", e); }
 }
 
 /* ---- teacher: whole class (only works for the Gmail named in the Firebase rules) ---- */
