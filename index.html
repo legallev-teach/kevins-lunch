@@ -579,8 +579,23 @@ function signIn(){
   <p class="note" style="margin:0">Started on another device and linked Google? <button type="button" class="linkish" id="gin">Continue with Google</button></p></form></div></div></div>`;
   $("gin").onclick=async()=>{if(!(window.KLFB&&KLFB.ready))return toast("Can't reach the internet right now. Try again in a moment.");const r=await KLFB.googleSignIn();if(r==="cancel")return;if(S.name)route();else toast("No saved progress on that Google account yet. Type your name to start.");};
   $("cl").onchange=()=>{const o=!$("cl").value;$("clow").hidden=!o;$("clo").required=o;if(o)$("clo").focus();};
-  $("si").onsubmit=e=>{e.preventDefault();const n=$("nm").value.trim();if(!n)return;const c=$("cl").value||$("clo").value.trim();if(!c)return;S.name=n;S.cls=c;save();route();};
+  const start=(n,c,fresh)=>{S.name=n;S.cls=c;save();route();if(fresh&&window.KLFB&&KLFB.saveName)KLFB.saveName(n,c);};
+  $("si").onsubmit=async e=>{e.preventDefault();const n=$("nm").value.trim().replace(/\s+/g," ");if(!n)return;const c=$("cl").value||$("clo").value.trim();if(!c)return;
+    /* has someone with this exact name and class already started (on another phone or computer)? Only a yes or no comes back: the class list stays private */
+    const b=$("si").querySelector(".go");b.disabled=true;b.textContent="One moment…";
+    let m=null;try{m=window.KLFB&&KLFB.findName?await KLFB.findName(n,c):null;}catch(err){}
+    if(m&&m!==S.sid)return sameName(n,c,m,start);
+    start(n,c,true);};
 }
+function sameName(n,c,uid,start){const first=esc(n.split(" ")[0]);
+  $("si").innerHTML=`<h2>Is this you?</h2><p>Someone called <b>${esc(n)}</b> in <b>${esc(c)}</b> has already started Kevin's Lunch on another phone or computer.</p>
+  <p>If that was you, tap <b>Yes</b>. Your work so far comes over to this device, and everything you do on either device counts together for Mr. Legall.</p>
+  <p><button type="button" class="btn go" id="sYes">Yes, that's me</button></p><p><button type="button" class="btn ghost" id="sNo">No, I'm a different student</button></p>`;
+  $("sNo").onclick=()=>start(n,c,false);
+  $("sYes").onclick=async()=>{const b=$("sYes");b.disabled=true;b.textContent="Bringing your work over…";let r=null;
+    try{r=await KLFB.claim(uid,n,c);}catch(err){console.warn(err);}
+    if(!r){toast("Couldn't link to your other device just now. You can carry on here, and Mr. Legall can join the two later.");return start(n,c,false);}
+    route();toast(r==="full"?`Welcome back, ${first}! Your work from your other device is here.`:`Welcome back, ${first}! Your devices are linked, so Mr. Legall sees all your work together.`);};}
 function todayCard(){
   const t=today(),first=L[0],last=L[L.length-1];
   const due=L.filter(l=>l.ready&&l.date<=t&&!S.done[l.day]);  /* catch-up = lessons whose date has passed, never future ones (even in teacher preview) */
@@ -841,8 +856,8 @@ function groupTime(ms,d){const mins={};let legacy=0;
   ms.forEach(m=>{const st=m.st||{},am=(st.am||{})[d]||{},marked=Object.values(am).reduce((a,b)=>a+b,0),tot=(st.time||{})[d]??((m.days||{})[d]||{}).time??0;
     legacy+=Math.max(0,tot-marked);for(const k in am)mins[k]=Math.max(mins[k]||0,am[k]);});
   return legacy+Object.values(mins).reduce((a,b)=>a+b,0);}
-function combine(ms){
-  const P=ms.find(m=>m.sid===m.groupId)||ms[0];if(ms.length===1)return {...P,members:ms};
+function combine(ms,root){
+  const P=ms.find(m=>m.sid===root)||ms.find(m=>m.sid===m.groupId)||ms[0];if(ms.length===1)return {...P,members:ms};
   /* score: the FIRST attempt at each question across every record; later tries (after the answer was shown) never count */
   const first={};ms.forEach(m=>Object.entries((m.st||{}).ans||{}).forEach(([id,a])=>{if(isWarm(id))return;const f=first[id];
     if(!f||(a.at??Infinity)<(f.at??Infinity)||(a.at==null&&f.at==null&&(a.pts||0)<(f.pts||0)))first[id]=a;}));
@@ -853,7 +868,7 @@ function combine(ms){
     days[d]={done:dd[0]||"",pts,max,time:groupTime(ms,d),step:Math.max(0,...ds.map(x=>x.step||0)),nsteps:Math.max(0,...ds.map(x=>x.nsteps||0))};});
   const done={};Object.entries(days).forEach(([d,x])=>{if(x.done)done[d]=x.done;});
   const seen=new Set(),missed=ms.flatMap(m=>m.missed||[]).filter(x=>!seen.has(x.id)&&seen.add(x.id));
-  return {...P,sid:P.groupId||P.sid,days,streak:streakOf(done),last:ms.map(m=>m.last||"").sort().pop(),missed,cleared:Math.max(0,...ms.map(m=>m.cleared||0)),
+  return {...P,sid:root||P.groupId||P.sid,days,streak:streakOf(done),last:ms.map(m=>m.last||"").sort().pop(),missed,cleared:Math.max(0,...ms.map(m=>m.cleared||0)),
     replies:Object.assign({},...ms.map(m=>m.replies||{})),replySeen:Object.assign({},...ms.map(m=>m.replySeen||{})),members:ms};}
 const refused=e=>/permission/i.test(String(e&&(e.code||e.message)||e))?"Firebase refused this change. The database rules need updating: tell Claude.":"That didn't work. Check the internet and try again.";
 const unseenReplies=s=>Object.entries(s.replies||{}).filter(([k])=>!(s.replySeen||{})[k]);
@@ -880,7 +895,10 @@ function sorter({k,rev}){const nm=(a,b)=>a.s.name.localeCompare(b.s.name,undefin
     if(rev)d=-d;return d||nm(a,b);};}
 async function classView(){cur=null;refreshBar();$("app").innerHTML=`<div class="wrap sec"><p>Loading the class…</p></div>`;const res=await KLCloud.students();if(res.denied)return teacherGate();const live=res.live,t=realDay(),due=L.filter(l=>!l.bonus&&l.date<=t);
   /* one row per student: records linked by groupId are combined; the teacher's own record is not a student */
-  const G={};res.list.filter(s=>!(live&&s.you)).forEach(s=>{const k=s.groupId||s.sid;(G[k]=G[k]||[]).push(s);});const list=Object.values(G).map(combine);
+  const R={};res.list.forEach(s=>R[s.sid]=s);const root=s=>{let k=s.sid,n=0;while(R[k]&&R[k].groupId&&R[k].groupId!==k&&n++<10)k=R[k].groupId;return k;};
+  const G={};res.list.filter(s=>!(live&&s.you)).forEach(s=>{const k=root(s);(G[k]=G[k]||[]).push(s);});const list=Object.entries(G).map(([k,ms])=>combine(ms,k));
+  /* once per visit: make sure every student's name is on the private name list, so a new device can ask "Is this you?" */
+  if(live&&!classView.named&&KLFB.backfillNames){classView.named=1;KLFB.backfillNames(Object.entries(G).map(([k,ms])=>({root:k,ms})));}
   /* hidden students (test runs): kept on this device only; they still save, they just don't show here */
   const HID=hiddenList(),nHid=list.filter(s=>HID.includes(s.sid)).length;
   const srt=sortPref();const J=classView.J=list.filter(s=>classView.showHid||!HID.includes(s.sid)).map(s=>({s,j:judge(s)}));J.forEach(x=>{const u=unseenReplies(x.s);x.help=u.some(([,r])=>r.kind==="help");x.unread=u.length;});const todayL=L.find(l=>l.date===t);
@@ -1020,7 +1038,7 @@ $("tBtn").onclick=()=>{
 };
 /* bridge for the Firebase module below */
 window.KL={get S(){return S;},replaceS(n){for(const k of Object.keys(S))delete S[k];Object.assign(S,n);S.ans=S.ans||{};S.time=S.time||{};S.review=S.review||[];S.twice=S.twice||[];S.done=S.done||{};S.step=S.step||{};saveLocal();},
-  summary,streak,saveLocal,route,toast,ymd,onHub:()=>!!$("notebox"),refreshHub(){noteCard();gCard();}};
+  summary,streak,saveLocal,route,toast,ymd,normName:n=>normName(n),onHub:()=>!!$("notebox"),refreshHub(){noteCard();gCard();}};
 window.addEventListener("hashchange",route);
 /* study time counts only while the student is active: it stops 2 minutes after the last tap, scroll or key, and starts again when they come back.
    S.am keeps the active seconds per minute for each lesson, so the same minute on two devices is counted once when records are grouped. */
@@ -1058,6 +1076,7 @@ const KLFB = window.KLFB = {
   queue() { clearTimeout(timer); timer = setTimeout(push, 4000); },
   flush() { clearTimeout(timer); return push(); },
   students, sendNote, notesFor, markRead, deleteNote, reply, replySeen, setGroup, linkGoogle, googleSignIn, signOut,
+  findName, saveName, claim, backfillNames,
   async removeStudent(sid) { try { await F.deleteDoc(F.doc(db, "students", sid)); } catch (e) { console.warn(e); } }
 };
 
@@ -1102,7 +1121,7 @@ async function boot() {
   A.onAuthStateChanged(auth, async u => {
     if (!u) { try { await A.signInAnonymously(auth); } catch (e) { KLFB.failed = true; KLFB.err = "Sign-in failed (" + (e && e.code || e) + ")"; console.warn("Anonymous sign-in failed", e); } return; }
     user = u;
-    adopting = adopt(u); await adopting; adopting = null;
+    adopting = adopt(u).then(() => pullGroup(u)); await adopting; adopting = null;
     KLFB.ready = true;
     push();
     if (KL.onHub()) KL.refreshHub();
@@ -1121,6 +1140,67 @@ async function adopt(u) {
   const next = cloud ? merge(cloudState(S), cloud) : cloudState(S);
   KL.replaceS({ ...next, ...keep, sid: u.uid });
   firstPush = true;
+}
+
+/* ---- the same student on more than one device ----
+   names/{code}: a private list. The code is made from the name and class, so a phone can only ask "is there a Naomi Gonzales in 4Barnabus?"
+   and get back that record's ID or nothing. Nobody can list the names (see the Firebase rules).
+   A linked device keeps its own record and adds groupId = the first record's ID. Nothing is ever merged into another student's record. */
+const nameKey = async (n, c) => {
+  const t = "kl|" + KL.normName(n) + "|" + String(c || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
+  return [...new Uint8Array(h)].slice(0, 16).map(b => b.toString(16).padStart(2, "0")).join("");
+};
+async function online(ms = 6000) { for (let i = 0; i < ms / 100 && !KLFB.failed && !(KLFB.ready && user); i++) await new Promise(r => setTimeout(r, 100)); return !!(KLFB.ready && user); }
+async function findName(n, c) {
+  if (!(await online()) || !user.isAnonymous) return null;
+  try { const s = await F.getDoc(F.doc(db, "names", await nameKey(n, c))); return s.exists() ? s.data().uid || null : null; }
+  catch (e) { console.warn("Name check skipped", e); return null; }
+}
+async function saveName(n, c) {
+  if (!(await online()) || !user.isAnonymous) return;
+  try { const r = F.doc(db, "names", await nameKey(n, c)); if (!(await F.getDoc(r)).exists()) await F.setDoc(r, { uid: user.uid, at: new Date().toISOString() }); }
+  catch (e) { console.warn("Name not added to the list", e); }
+}
+/* teacher: add any student missing from the name list (first record of each student) */
+async function backfillNames(groups) {
+  if (!user || user.isAnonymous) return;
+  const done = new Set();
+  for (const g of groups) for (const m of g.ms) {
+    if (!m.name || m.name === "(no name)") continue;
+    try { const k = await nameKey(m.name, m.cls); if (done.has(k)) continue; done.add(k);
+      const r = F.doc(db, "names", k); if (!(await F.getDoc(r)).exists()) await F.setDoc(r, { uid: g.root, at: new Date().toISOString() }); }
+    catch (e) { console.warn("Name list not updated", e); return; }
+  }
+}
+/* bring the first record's progress onto this device: answers, finished lessons and steps. Study time stays per device, so it is never counted twice */
+const NOCOPY = ["time", "am", "daily", "dsync", "name", "cls"];
+async function readRecord(sid) { const snap = await F.getDoc(F.doc(db, "students", sid)); if (!snap.exists()) return null; const x = snap.data(); let st = {}; try { st = JSON.parse(x.state || "{}"); } catch (e) {} return { st, groupId: x.groupId || "" }; }
+function absorb(st) {
+  const S = KL.S, o = {}; for (const k in st) if (!NOCOPY.includes(k) && !LOCAL_ONLY.includes(k)) o[k] = st[k];
+  if (o.ans) { o.ans = { ...o.ans }; for (const id in S.ans || {}) delete o.ans[id]; }                   /* this device's own answers are never replaced */
+  const keep = { teacher: S.teacher, fakeToday: S.fakeToday, allOpen: S.allOpen, sid: S.sid, name: S.name, cls: S.cls };
+  KL.replaceS({ ...merge(cloudState(S), o), ...keep });
+}
+async function claim(gid, n, c) {
+  if (!(await online())) return null;
+  const S = KL.S; S.name = n; S.cls = c; KL.saveLocal();
+  const me = F.doc(db, "students", user.uid);
+  await F.setDoc(me, { displayName: String(n).slice(0, 40), classGroup: String(c).slice(0, 20), groupId: gid, linkedAt: new Date().toISOString() }, { merge: true });
+  let full = false;
+  try {
+    let p = await readRecord(gid);
+    if (p && p.groupId && p.groupId !== gid) { gid = p.groupId; await F.setDoc(me, { groupId: gid }, { merge: true }); p = (await readRecord(gid)) || p; }  /* link straight to the first record */
+    if (p) { absorb(p.st); full = true; }
+  } catch (e) { console.warn("Linked, but the earlier work could not be read here", e); }
+  firstPush = true; await push(); return full ? "full" : "linked";
+}
+/* every visit: a device that joined with "Yes, that's me" picks up what was done on the first device.
+   Records Mr. Legall grouped himself are only linked on the dashboard: their saved work is never changed. */
+async function pullGroup(u) {
+  try { const me = await F.getDoc(F.doc(db, "students", u.uid)); const g = me.exists() && me.data().linkedAt && me.data().groupId;
+    if (g && g !== u.uid) { const p = await readRecord(g); if (p) absorb(p.st); } }
+  catch (e) { /* not linked, or not allowed: nothing to do */ }
 }
 
 /* send progress online: one record per student + one log per day (counts only go up, by what is new since the last send) */
