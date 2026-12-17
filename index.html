@@ -326,6 +326,8 @@ textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){.unhide,.unhide .zan{animation:none!important}}
 .unhide:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .mnote{border-left:7px solid var(--gold);background:color-mix(in srgb,var(--gold) 10%,var(--card))}
+.rbadge{display:inline-block;font-size:12px;font-weight:800;padding:2px 8px;border-radius:10px;background:#dbeafe;color:#1d4ed8;margin-left:4px}.rbadge.help{background:#fde3dc;color:#b33a1f}
+.rep{margin:4px 0}.rep.help b{color:#b33a1f}.replies li,.notes li{margin:8px 0}.replies small,.notes small{color:var(--soft)}.ndel,.gsep{margin-left:8px}.gopt{display:block;margin:6px 0;font-weight:600}.gopt input{width:20px;height:20px;vertical-align:middle;margin-right:6px}
 </style>
 </head>
 <body>
@@ -806,14 +808,53 @@ const hiddenList=()=>{try{return JSON.parse(localStorage.getItem("kl.hidden")||"
 async function fbReady(){for(let i=0;i<120&&!(window.KLFB&&(KLFB.ready||KLFB.failed));i++)await new Promise(r=>setTimeout(r,100));}
 const KLCloud={
   async students(){await fbReady();if(window.KLFB&&KLFB.ready){const r=await KLFB.students();if(r)return r;}return {list:[summary(),...KL_DEMO()],live:false};},
-  async sendNote(sid,text){if(window.KLFB&&KLFB.ready&&!/^demo-/.test(sid))return KLFB.sendNote(sid,text);const all=JSON.parse(localStorage.getItem(NOTEKEY)||"{}");(all[sid]=all[sid]||[]).push({id:Date.now().toString(36),text,at:new Date().toISOString(),read:""});localStorage.setItem(NOTEKEY,JSON.stringify(all));},
-  async notesFor(sid){if(window.KLFB&&KLFB.ready&&!/^demo-/.test(sid)){const r=await KLFB.notesFor(sid);if(r)return r;}return (JSON.parse(localStorage.getItem(NOTEKEY)||"{}")[sid])||[];},
-  async markRead(sid,id){if(window.KLFB&&KLFB.ready)return KLFB.markRead(sid,id);const all=JSON.parse(localStorage.getItem(NOTEKEY)||"{}");(all[sid]||[]).forEach(n=>{if(n.id===id)n.read=new Date().toISOString();});localStorage.setItem(NOTEKEY,JSON.stringify(all));}
+  /* sids: every record of the student (a grouped student has several); one shared mid links the copies */
+  async sendNote(sids,text){const mid="m"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),at=new Date().toISOString();
+    for(const sid of sids){if(window.KLFB&&KLFB.ready&&!/^demo-/.test(sid))await KLFB.sendNote(sid,text,mid,at);else{const all=JSON.parse(localStorage.getItem(NOTEKEY)||"{}");(all[sid]=all[sid]||[]).push({id:mid+"-"+sid,mid,text,at,read:""});localStorage.setItem(NOTEKEY,JSON.stringify(all));}}},
+  async notesFor(sid){if(window.KLFB&&KLFB.ready&&!/^demo-/.test(sid)){const r=await KLFB.notesFor(sid);if(r)return r.map(n=>({...n,sid}));}return ((JSON.parse(localStorage.getItem(NOTEKEY)||"{}")[sid])||[]).map(n=>({...n,sid}));},
+  async markRead(sid,id){if(window.KLFB&&KLFB.ready)return KLFB.markRead(sid,id);const all=JSON.parse(localStorage.getItem(NOTEKEY)||"{}");(all[sid]||[]).forEach(n=>{if(n.id===id)n.read=new Date().toISOString();});localStorage.setItem(NOTEKEY,JSON.stringify(all));},
+  /* delete every copy of one note (all of the student's records, so it leaves every device) */
+  async deleteNote(copies){for(const {sid,id} of copies){if(window.KLFB&&KLFB.ready&&!/^demo-/.test(sid))await KLFB.deleteNote(sid,id);else{const all=JSON.parse(localStorage.getItem(NOTEKEY)||"{}");all[sid]=(all[sid]||[]).filter(n=>n.id!==id);localStorage.setItem(NOTEKEY,JSON.stringify(all));}}},
+  /* a student's reply is saved on their own record (students/{id}.replies), keyed by the note */
+  async reply(note,kind,text){const key=note.mid||note.id,r={kind,text:String(text||"").slice(0,200),at:new Date().toISOString(),note:String(note.text||"").slice(0,200)};
+    if(window.KLFB&&KLFB.ready){await KLFB.reply(key,r);return KLFB.markRead(S.sid,note.id);}
+    const all=JSON.parse(localStorage.getItem("kl.replies")||"{}");(all[S.sid]=all[S.sid]||{})[key]=r;localStorage.setItem("kl.replies",JSON.stringify(all));return this.markRead(S.sid,note.id);},
+  async replySeen(sids,keys){if(!keys.length)return;for(const sid of sids){if(window.KLFB&&KLFB.ready&&!/^demo-/.test(sid))await KLFB.replySeen(sid,keys);}},
+  async setGroup(sids,gid){for(const sid of sids)await KLFB.setGroup(sid,gid);}
 };
-/* student side: unread notes from Mr. Legall sit at the top of the route */
+const REPLY={thanks:"Thanks, Sir!",today:"I'll do it today",help:"I need help"};
+/* student side: unread notes from Mr. Legall sit at the top of the route, with quick replies */
 async function noteCard(){const box=$("notebox");if(!box)return;const ns=(await KLCloud.notesFor(S.sid)).filter(n=>!n.read);
-  box.innerHTML=ns.map(n=>`<div class="card mnote"><p class="kick" style="margin:0">A note from Mr. Legall · ${short(n.at.slice(0,10))}</p><p style="margin:6px 0 10px;font-size:18px">${esc(n.text)}</p><button class="btn" data-n="${n.id}">Thanks, Sir!</button></div>`).join("");
-  box.querySelectorAll("[data-n]").forEach(b=>b.onclick=async()=>{await KLCloud.markRead(S.sid,b.dataset.n);noteCard();toast("Mr. Legall will see that you read it.");});}
+  box.innerHTML=ns.map(n=>`<div class="card mnote" data-note="${esc(n.id)}"><p class="kick" style="margin:0">A note from Mr. Legall · ${short(n.at.slice(0,10))}</p><p style="margin:6px 0 10px;font-size:18px">${esc(n.text)}</p>
+  <label class="note" style="display:block;margin:0 0 6px">Add your own words (you don't have to)<input class="rtxt" maxlength="200" style="display:block;width:100%;margin-top:4px;font:inherit;font-size:16px;padding:8px 10px;border-radius:10px;border:2px solid var(--line)"></label>
+  <div class="btnrow" style="margin:0">${Object.entries(REPLY).map(([k,t])=>`<button class="btn${k==="thanks"?"":" ghost"}" data-r="${k}">${t}</button>`).join("")}</div></div>`).join("");
+  box.querySelectorAll("[data-note]").forEach(c=>{const n=ns.find(x=>x.id===c.dataset.note);c.querySelectorAll("[data-r]").forEach(b=>b.onclick=async()=>{c.querySelectorAll("button").forEach(x=>x.disabled=true);
+    await KLCloud.reply(n,b.dataset.r,c.querySelector(".rtxt").value.trim());noteCard();toast(b.dataset.r==="help"?"Sent. Mr. Legall will see that you need help.":"Sent to Mr. Legall.");});});}
+/* ---------- grouping: several records of one student shown as one (link only: nothing is deleted or overwritten) ---------- */
+function streakOf(done){let s=0;const t=today();for(const l of L.filter(l=>l.date<=t).reverse()){if(done[l.day]&&done[l.day]<=l.date)s++;else if(l.date===t)continue;else break;}return s;}
+/* time for one lesson across records: active minutes are merged (two devices open in the same minute count once);
+   time saved before minutes were recorded (before 16 Dec) cannot be lined up, so it is added */
+function groupTime(ms,d){const mins={};let legacy=0;
+  ms.forEach(m=>{const st=m.st||{},am=(st.am||{})[d]||{},marked=Object.values(am).reduce((a,b)=>a+b,0),tot=(st.time||{})[d]??((m.days||{})[d]||{}).time??0;
+    legacy+=Math.max(0,tot-marked);for(const k in am)mins[k]=Math.max(mins[k]||0,am[k]);});
+  return legacy+Object.values(mins).reduce((a,b)=>a+b,0);}
+function combine(ms){
+  const P=ms.find(m=>m.sid===m.groupId)||ms[0];if(ms.length===1)return {...P,members:ms};
+  /* score: the FIRST attempt at each question across every record; later tries (after the answer was shown) never count */
+  const first={};ms.forEach(m=>Object.entries((m.st||{}).ans||{}).forEach(([id,a])=>{if(isWarm(id))return;const f=first[id];
+    if(!f||(a.at??Infinity)<(f.at??Infinity)||(a.at==null&&f.at==null&&(a.pts||0)<(f.pts||0)))first[id]=a;}));
+  const days={},dset=new Set(ms.flatMap(m=>Object.keys(m.days||{}).map(Number)));
+  dset.forEach(d=>{const ds=ms.map(m=>(m.days||{})[d]).filter(Boolean),max=Math.max(0,...ds.map(x=>x.max||0));
+    let pts=Object.values(first).filter(a=>a.day===d).reduce((t,a)=>t+(a.pts||0),0);if(max)pts=Math.min(pts,max);
+    const dd=ds.map(x=>x.done).filter(Boolean).sort();
+    days[d]={done:dd[0]||"",pts,max,time:groupTime(ms,d),step:Math.max(0,...ds.map(x=>x.step||0)),nsteps:Math.max(0,...ds.map(x=>x.nsteps||0))};});
+  const done={};Object.entries(days).forEach(([d,x])=>{if(x.done)done[d]=x.done;});
+  const seen=new Set(),missed=ms.flatMap(m=>m.missed||[]).filter(x=>!seen.has(x.id)&&seen.add(x.id));
+  return {...P,sid:P.groupId||P.sid,days,streak:streakOf(done),last:ms.map(m=>m.last||"").sort().pop(),missed,cleared:Math.max(0,...ms.map(m=>m.cleared||0)),
+    replies:Object.assign({},...ms.map(m=>m.replies||{})),replySeen:Object.assign({},...ms.map(m=>m.replySeen||{})),members:ms};}
+const refused=e=>/permission/i.test(String(e&&(e.code||e.message)||e))?"Firebase refused this change. The database rules need updating: tell Claude.":"That didn't work. Check the internet and try again.";
+const unseenReplies=s=>Object.entries(s.replies||{}).filter(([k])=>!(s.replySeen||{})[k]);
+const normName=n=>String(n||"").toLowerCase().replace(/[^a-z]/g,"");
 /* what the dashboard says about one student */
 function judge(s){const t=today(),due=L.filter(l=>!l.bonus&&l.date<=t),doneN=due.filter(l=>s.days[l.day]&&s.days[l.day].done).length,behind=due.length-doneN;
   const gap=s.last?Math.round((parse(t)-parse(s.last))/864e5):null;const pts=Object.values(s.days).reduce((a,d)=>a+(d.pts||0),0),max=Object.values(s.days).reduce((a,d)=>a+(d.max||0),0),pc=max?Math.round(pts/max*100):0,time=Object.values(s.days).reduce((a,d)=>a+(d.time||0),0);
@@ -824,25 +865,29 @@ function judge(s){const t=today(),due=L.filter(l=>!l.bonus&&l.date<=t),doneN=due
   if(lastDone)praise.push(`you finished Day ${lastDone.day}, ${lastDone.title}`);if(s.streak>=2)praise.push(`you are on a ${s.streak}-day streak`);if(pc>=75&&doneN)praise.push(`you earned ${pc}% of the points so far`);if(s.cleared)praise.push(`you went back and got ${s.cleared} missed question${s.cleared>1?"s":""} right`);
   if(behind>=1)praise.push(`Day ${due.find(l=>!(s.days[l.day]&&s.days[l.day].done)).day} is waiting for you`);
   return {due,doneN,behind,gap,pc,time,flags,praise,need:flags.some(f=>f[1]==="bad")};}
-async function classView(){cur=null;refreshBar();$("app").innerHTML=`<div class="wrap sec"><p>Loading the class…</p></div>`;const res=await KLCloud.students();if(res.denied)return teacherGate();const list=res.list,live=res.live,t=today(),due=L.filter(l=>!l.bonus&&l.date<=t);
+async function classView(){cur=null;refreshBar();$("app").innerHTML=`<div class="wrap sec"><p>Loading the class…</p></div>`;const res=await KLCloud.students();if(res.denied)return teacherGate();const live=res.live,t=today(),due=L.filter(l=>!l.bonus&&l.date<=t);
+  /* one row per student: records linked by groupId are combined; the teacher's own record is not a student */
+  const G={};res.list.filter(s=>!(live&&s.you)).forEach(s=>{const k=s.groupId||s.sid;(G[k]=G[k]||[]).push(s);});const list=Object.values(G).map(combine);
   /* hidden students (test runs): kept on this device only; they still save, they just don't show here */
   const HID=hiddenList(),nHid=list.filter(s=>HID.includes(s.sid)).length;
-  const J=list.filter(s=>classView.showHid||!HID.includes(s.sid)).map(s=>({s,j:judge(s)}));const todayL=L.find(l=>l.date===t);
+  const J=classView.J=list.filter(s=>classView.showHid||!HID.includes(s.sid)).map(s=>({s,j:judge(s)}));J.forEach(x=>{const u=unseenReplies(x.s);x.help=u.some(([,r])=>r.kind==="help");x.unread=u.length;});const todayL=L.find(l=>l.date===t);
   const active=J.filter(x=>x.s.last===t).length,nudge=J.filter(x=>x.j.need).length,avg=J.length?(J.reduce((a,x)=>a+x.j.doneN,0)/J.length).toFixed(1):0;
-  const row=({s,j})=>`<tr data-sid="${esc(s.sid)}" tabindex="0"><th>${esc(s.name)}${s.you?' <span class="tag">you, this device</span>':""}${s.demo?' <span class="tag">sample</span>':""}<br><small>${esc(s.cls)}</small></th>
+  const rbadge=s=>{const u=unseenReplies(s);if(!u.length)return "";const h=u.some(([,r])=>r.kind==="help");return ` <span class="rbadge${h?" help":""}">${h?"Needs help":u.length+" new repl"+(u.length>1?"ies":"y")}</span>`;};
+  const row=({s,j})=>`<tr data-sid="${esc(s.sid)}" tabindex="0"><th>${esc(s.name)}${s.you?' <span class="tag">you, this device</span>':""}${s.demo?' <span class="tag">sample</span>':""}${(s.members||[]).length>1?' <span class="tag">'+s.members.length+' records grouped</span>':""}${rbadge(s)}<br><small>${esc(s.cls)}</small></th>
     <td><span class="dots">${due.map(l=>{const d=s.days[l.day];return `<i class="${d&&d.done?"y":d?"p":"n"}" title="Day ${l.day}: ${d&&d.done?"done":d?"started":"not started"}"></i>`;}).join("")}</span><br><small>${j.doneN} of ${due.length} done</small></td>
     <td>${j.doneN?j.pc+"%":"–"}</td><td>${s.streak}</td><td>${s.last?short(s.last):"never"}</td><td>${fmtT(j.time)}</td><td>${j.flags.map(([f,c])=>`<span class="flag ${c}">${f}</span>`).join(" ")||"–"}</td><td><button class="btn ghost hidb" data-hide="${esc(s.sid)}" style="min-height:36px;padding:4px 12px;font-size:15px">${HID.includes(s.sid)?"Show":"Hide"}</button></td></tr>`;
   $("app").innerHTML=`<section class="band"><div class="wrap"><p class="kick">Teacher · ${nice(t)}</p><h1>Class dashboard</h1><p>${todayL?`Today is Day ${todayL.day}: ${esc(todayL.title)}.`:"No lesson today."} Tap a student to see more and send them a note.</p>
   <div class="stats"><div><b>${active} / ${J.length}</b><span>opened it today</span></div><div><b>${avg}</b><span>lessons done (average)</span></div><div><b>${due.length}</b><span>lessons open so far</span></div><div><b>${nudge}</b><span>need a nudge</span></div></div></div></section>
   <div class="wrap sec">${live?`<p class="note" style="margin-top:0">Live from Firebase: every student who has signed in. ${esc(KLFB.who())} · <button class="linkish" id="tOut">Sign out of Google on this device</button></p>`:`<div class="info" style="margin-bottom:14px"><b>Offline preview</b>Right now this page can only see progress saved on this device: your own test run (marked "you, this device") and five sample students to show how it will look. When this device can reach Firebase, every student's real progress appears here instead.${window.KLFB&&KLFB.err?`<br><small>Reason: ${esc(KLFB.err)}</small>`:""}</div>`}
-  <div style="overflow-x:auto"><table class="tbl dash"><tr><th>Student</th><th>Lessons</th><th>Score</th><th>Streak</th><th>Last seen</th><th>Time</th><th>Notes for you</th><th></th></tr>${J.sort((a,b)=>(b.j.need-a.j.need)||(a.s.name>b.s.name?1:-1)).map(row).join("")}</table></div>
-  ${nHid?`<p class="note"><button class="linkish" id="hidT">${classView.showHid?"Hide the "+nHid+" hidden student"+(nHid>1?"s":"")+" again":"Show "+nHid+" hidden student"+(nHid>1?"s":"")}</button> (hidden on this device only, for test runs)</p>`:""}<p><button class="btn ghost" id="allRep">Copy every parent update (one message per student)</button></p><p class="note">Dots: <i class="dk y"></i> done · <i class="dk p"></i> started · <i class="dk n"></i> not started, one per lesson open so far. Students who need a nudge are listed first.</p>
+  <div style="overflow-x:auto"><table class="tbl dash"><tr><th>Student</th><th>Lessons</th><th>Score</th><th>Streak</th><th>Last seen</th><th>Time</th><th>Notes for you</th><th></th></tr>${J.sort((a,b)=>(b.help-a.help)||((b.unread>0)-(a.unread>0))||(b.j.need-a.j.need)||(a.s.name>b.s.name?1:-1)).map(row).join("")}</table></div>
+  ${nHid?`<p class="note"><button class="linkish" id="hidT">${classView.showHid?"Hide the "+nHid+" hidden student"+(nHid>1?"s":"")+" again":"Show "+nHid+" hidden student"+(nHid>1?"s":"")}</button> (hidden on this device only, for test runs)</p>`:""}<p><button class="btn ghost" id="allRep">Copy every parent update (one message per student)</button></p><p class="note">Dots: <i class="dk y"></i> done · <i class="dk p"></i> started · <i class="dk n"></i> not started, one per lesson open so far. Replies saying "I need help" come first, then other new replies, then students who need a nudge.</p>
   <div id="sdetail"></div><p><a class="btn ghost" href="#">Back to the route</a></p></div>`;
   if($("allRep"))$("allRep").onclick=async()=>{const t=J.filter(x=>!x.s.demo).map(x=>parentReport(x.s,x.j)).join("\n\n━━━━━━━━━━\n\n");if(!t)return toast("No real students to report on yet.");try{await navigator.clipboard.writeText(t);}catch(e){}toast("Copied "+J.filter(x=>!x.s.demo).length+" updates. Paste them one at a time.");};
   const hb=$("hidT");if(hb)hb.onclick=()=>{classView.showHid=!classView.showHid;classView();};
   $("app").querySelectorAll("[data-hide]").forEach(b=>b.onclick=e=>{e.stopPropagation();const id=b.dataset.hide,h=hiddenList();localStorage.setItem("kl.hidden",JSON.stringify(h.includes(id)?h.filter(x=>x!==id):h.concat(id)));classView();});
   if($("tOut"))$("tOut").onclick=async()=>{await KLFB.signOut();location.hash="";route();};
-  $("app").querySelectorAll("tr[data-sid]").forEach(tr=>{const go=()=>detail(J.find(x=>x.s.sid===tr.dataset.sid));tr.onclick=go;tr.onkeydown=e=>{if(e.key==="Enter")go();};});}
+  $("app").querySelectorAll("tr[data-sid]").forEach(tr=>{const go=()=>detail(J.find(x=>x.s.sid===tr.dataset.sid));tr.onclick=go;tr.onkeydown=e=>{if(e.key==="Enter")go();};});
+  if(classView.open){const x=J.find(x=>x.s.sid===classView.open);classView.open=null;if(x)detail(x);}}
 /* the parent update: effort only (never scores, wrong answers or anything about retesting), rebuilt from the latest data each time it is opened */
 function parentReport(s,j){const t=today(),first=s.name.split(" ")[0]||"your child",n=j.due.length;
   const doneL=j.due.filter(l=>s.days[l.day]&&s.days[l.day].done),open=j.due.find(l=>!(s.days[l.day]&&s.days[l.day].done)),tl=L.find(l=>l.date===t&&!l.bonus);
@@ -864,23 +909,50 @@ function parentReport(s,j){const t=today(),first=s.name.split(" ")[0]||"your chi
     if(last)lines.push("",`💬 Conversation starter: ask ${first} to explain what happened in "${last.title}" (Day ${last.day}) in their own words.`);
   }
   lines.push("","Thank you for your support. 🌿 Mr. Legall");return lines.join("\n");}
-async function detail({s,j}){const box=$("sdetail"),notes=await KLCloud.notesFor(s.sid);
+async function detail({s,j}){const box=$("sdetail"),first=esc(s.name.split(" ")[0]),ms=s.members||[s],sids=ms.map(m=>m.sid),live=!!(window.KLFB&&KLFB.ready)&&!s.demo;
+  /* every copy of every note, across all of this student's records, shown once */
+  const raw=(await Promise.all(sids.map(id=>KLCloud.notesFor(id)))).flat(),byKey={};
+  raw.forEach(n=>{const k=n.mid||n.id,o=byKey[k]=byKey[k]||{key:k,text:n.text,at:n.at,read:"",copies:[]};o.copies.push({sid:n.sid,id:n.id});if(n.read&&(!o.read||n.read<o.read))o.read=n.read;});
+  const notes=Object.values(byKey).sort((a,b)=>a.at<b.at?-1:1),reps=s.replies||{},newKeys=unseenReplies(s).map(([k])=>k);
+  const rep=k=>{const r=reps[k];return r?`<div class="rep${r.kind==="help"?" help":""}">${newKeys.includes(k)?'<span class="flag bad">New</span> ':""}<b>${esc(REPLY[r.kind]||r.kind)}</b>${r.text?` “${esc(r.text)}”`:""} <small>(${short(r.at.slice(0,10))})</small></div>`:"";};
+  const others=live?(classView.J||[]).map(x=>x.s).filter(o=>o.sid!==s.sid&&!o.demo):[],nn=normName(s.name);
+  others.sort((a,b)=>((normName(b.name)===nn)-(normName(a.name)===nn))||((b.cls===s.cls)-(a.cls===s.cls))||(a.name>b.name?1:-1));
   box.innerHTML=`<div class="card" style="margin-top:16px"><h2 style="margin-top:0">${esc(s.name)} <small style="font-size:15px;color:var(--soft)">${esc(s.cls)}</small></h2>
+  ${ms.length>1?`<p class="note" style="margin-top:0">${ms.length} records grouped as one student. Scores count only the first try at each question.</p>`:""}
+  ${Object.keys(reps).length?`<h3>Replies from ${first}</h3><ul class="replies">${Object.entries(reps).sort((a,b)=>((b[1].kind==="help")-(a[1].kind==="help"))||(a[1].at<b[1].at?1:-1)).map(([k,r])=>`<li>${rep(k)}<small>To your note: “${esc(r.note||"")}”</small></li>`).join("")}</ul>`:""}
   <div style="overflow-x:auto"><table class="tbl"><tr><th>Lesson</th><th>Status</th><th>Points</th><th>Time</th></tr>${j.due.map(l=>{const d=s.days[l.day];return `<tr><th>Day ${l.day}: ${esc(l.title)}</th><td>${d&&d.done?"Done "+short(d.done):d?"Started (step "+(d.step+1)+(d.nsteps?" of "+d.nsteps:"")+")":"Not started"}</td><td>${d?d.pts+(d.max?" / "+d.max:""):"–"}</td><td>${d?fmtT(d.time):"–"}</td></tr>`;}).join("")}</table></div>
   <h3>Questions still to get right</h3>${s.missed.length?`<ul>${s.missed.map(m=>`<li><b>Day ${m.day}:</b> ${esc(m.q)}…</li>`).join("")}</ul><p class="note">These come back to the student as second chances in their warm-ups. If the same idea keeps coming up, it may be worth a word in class.</p>`:"<p>None right now.</p>"}
-  <h3>Update for ${esc(s.name.split(" ")[0])}'s parents</h3><p class="note" style="margin-top:0">Always current when you open this page. It shows effort only: no scores and no wrong answers.</p>
+  <h3>Update for ${first}'s parents</h3><p class="note" style="margin-top:0">Always current when you open this page. It shows effort only: no scores and no wrong answers.</p>
   <textarea id="prt" readonly rows="9" style="width:100%;font:inherit;font-size:16px;padding:10px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink)">${esc(parentReport(s,j))}</textarea>
   <p><button class="btn gold" id="prc">Copy for WhatsApp</button></p>
-  <h3>Send ${esc(s.name.split(" ")[0])} a note</h3><p class="note" style="margin-top:0">It shows at the top of their route next time they open Kevin's Lunch, until they tap "Thanks, Sir!". Things you could mention:</p>
+  <h3>Send ${first} a note</h3><p class="note" style="margin-top:0">It shows at the top of their route next time they open Kevin's Lunch${ms.length>1?", on every device they have used":""}, with buttons to reply. Things you could mention:</p>
   <div class="btnrow" id="chips">${j.praise.map(p=>`<button class="btn ghost" type="button">${esc(p)}</button>`).join("")||'<span class="note">Nothing yet: they have not started.</span>'}</div>
   <textarea id="ntxt" rows="3" style="width:100%;margin-top:10px;font:inherit;font-size:17px;padding:10px;border-radius:12px;border:2px solid var(--line)" placeholder="Write your note in your own words…"></textarea>
   <p><button class="btn gold" id="nsend">Send note</button></p>
-  <h3>Notes sent</h3>${notes.length?`<ul>${notes.slice().reverse().map(n=>`<li>${esc(n.text)} <small>(${short(n.at.slice(0,10))}${n.read?", read "+short(n.read.slice(0,10)):", not read yet"})</small></li>`).join("")}</ul>`:"<p>None yet.</p>"}
-  ${!s.demo&&window.KLFB&&KLFB.ready?`<p style="margin-top:22px"><button class="btn ghost" id="sDel">Remove ${esc(s.name.split(" ")[0])} from the class list</button></p><p class="note">For test runs or someone who isn't in your classes. If they open Kevin's Lunch again, they reappear.</p>`:""}</div>`;
+  <h3>Notes sent</h3>${notes.length?`<ul class="notes">${notes.slice().reverse().map(n=>`<li>${esc(n.text)} <small>(${short(n.at.slice(0,10))}${n.read?", read "+short(n.read.slice(0,10)):", not read yet"})</small>${rep(n.key)}<button class="linkish ndel" data-key="${esc(n.key)}">Delete</button></li>`).join("")}</ul><p class="note">Deleting a note removes it from ${first}'s screen the next time they open Kevin's Lunch, on every device.</p>`:"<p>None yet.</p>"}
+  ${live?`<h3>Same student, more than one row?</h3>
+   ${ms.length>1?`<p class="note" style="margin-top:0">These records are grouped. Nothing was deleted: tap Separate to undo.</p><ul>${ms.map(m=>`<li>${esc(m.name)} · ${esc(m.cls)} · last seen ${m.last?short(m.last):"never"} · ${(n=>n+(n===1?" lesson":" lessons"))(Object.values(m.days||{}).filter(x=>x.done).length)} done <button class="linkish gsep" data-sid="${esc(m.sid)}">Separate</button></li>`).join("")}</ul>`:""}
+   ${others.length?`<p class="note" style="margin-top:0">If ${first} signed in on another device or typed the name differently, tick the other row${ms.length>1?"s":""} and group them. Grouping only links the records: you can undo it.</p>
+   <div id="gpick">${others.map(o=>`<label class="gopt"><input type="checkbox" value="${esc(o.sid)}"${normName(o.name)===nn&&o.cls===s.cls?" checked":""}> ${esc(o.name)} · ${esc(o.cls)} · last seen ${o.last?short(o.last):"never"}${(o.members||[]).length>1?" · "+o.members.length+" records":""}</label>`).join("")}</div>
+   <p><button class="btn ghost" id="gdo">Group as one student</button></p>`:""}`:""}
+  ${live&&ms.length===1?`<p style="margin-top:22px"><button class="btn ghost" id="sDel">Remove ${first} from the class list</button></p><p class="note">For test runs or someone who isn't in your classes. If they open Kevin's Lunch again, they reappear.</p>`:""}</div>`;
+  /* opening the panel counts as seeing the replies */
+  if(newKeys.length&&live){KLCloud.replySeen(sids,newKeys).then(()=>{const t=new Date().toISOString();s.replySeen={...(s.replySeen||{})};newKeys.forEach(k=>s.replySeen[k]=t);ms.forEach(m=>{m.replySeen={...(m.replySeen||{})};newKeys.forEach(k=>m.replySeen[k]=t);});const tr=document.querySelector(`tr[data-sid="${CSS.escape(s.sid)}"] .rbadge`);if(tr)tr.remove();});}
   if($("sDel"))$("sDel").onclick=async()=>{const b=$("sDel");if(!b.dataset.sure){b.dataset.sure=1;b.textContent="Tap again to remove "+s.name;return;}await KLFB.removeStudent(s.sid);toast("Removed.");classView();};
   box.querySelectorAll("#chips .btn").forEach(b=>b.onclick=()=>{const ta=$("ntxt"),add=b.textContent;ta.value=(ta.value?ta.value.trim()+" ":"")+add.charAt(0).toUpperCase()+add.slice(1)+".";ta.focus();});
   $("prc").onclick=async()=>{const t=$("prt").value;try{await navigator.clipboard.writeText(t);}catch(e){$("prt").select();document.execCommand("copy");}toast("Copied. Paste it into WhatsApp.");};
-  $("nsend").onclick=async()=>{const v=$("ntxt").value.trim();if(!v)return toast("Write the note first.");await KLCloud.sendNote(s.sid,v);toast(s.you?"Sent. Go back to the route to see it as a student would.":s.demo?"Sent (sample student: it stays on this device).":"Sent. "+s.name.split(" ")[0]+" sees it next time they open Kevin's Lunch.");detail({s,j});};
+  const same=(a,b)=>String(a).trim().replace(/\s+/g," ").toLowerCase()===String(b).trim().replace(/\s+/g," ").toLowerCase();
+  $("nsend").onclick=async()=>{const b=$("nsend"),v=$("ntxt").value.trim();if(b.disabled)return;if(!v)return toast("Write the note first.");
+    const last=notes[notes.length-1];if(last&&same(last.text,v))return toast("You already sent "+s.name.split(" ")[0]+" this exact note. It was not sent again.");
+    b.disabled=true;b.textContent="Sending…";try{await KLCloud.sendNote(sids,v);}catch(e){b.disabled=false;b.textContent="Send note";return toast("Not sent. Check the internet and try again.");}
+    toast(s.you?"Sent. Go back to the route to see it as a student would.":s.demo?"Sent (sample student: it stays on this device).":"Sent. "+s.name.split(" ")[0]+" sees it next time they open Kevin's Lunch.");detail({s,j});};
+  box.querySelectorAll(".ndel").forEach(b=>b.onclick=async()=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent="Tap again to delete";return;}b.disabled=true;try{await KLCloud.deleteNote(byKey[b.dataset.key].copies);}catch(e){b.disabled=false;return toast(refused(e));}toast("Deleted.");detail({s,j});});
+  if($("gdo"))$("gdo").onclick=async()=>{const pick=[...box.querySelectorAll("#gpick input:checked")].map(i=>i.value);if(!pick.length)return toast("Tick the other row first.");
+    const join=pick.flatMap(id=>{const o=others.find(x=>x.sid===id);return (o.members||[o]).map(m=>m.sid);});
+    $("gdo").disabled=true;try{await KLCloud.setGroup([...sids,...join],s.sid);}catch(e){$("gdo").disabled=false;return toast(refused(e));}toast("Grouped. You can undo it from this panel.");classView.open=s.sid;classView();};
+  box.querySelectorAll(".gsep").forEach(b=>b.onclick=async()=>{const id=b.dataset.sid,rest=sids.filter(x=>x!==id);b.disabled=true;
+    try{if(rest.length<2)await KLCloud.setGroup(sids,null);else{await KLCloud.setGroup([id],null);if(id===s.sid)await KLCloud.setGroup(rest,rest[0]);}}catch(e){b.disabled=false;return toast(refused(e));}
+    toast("Separated. Nothing was deleted.");classView();});
   box.scrollIntoView({behavior:"smooth",block:"start"});}
 /* the class dashboard needs Mr. Legall signed in with his Google account: the Firebase rules only let that Gmail read every student */
 function teacherGate(){cur=null;refreshBar();
@@ -935,8 +1007,12 @@ $("tBtn").onclick=()=>{
 window.KL={get S(){return S;},replaceS(n){for(const k of Object.keys(S))delete S[k];Object.assign(S,n);S.ans=S.ans||{};S.time=S.time||{};S.review=S.review||[];S.twice=S.twice||[];S.done=S.done||{};S.step=S.step||{};saveLocal();},
   summary,streak,saveLocal,route,toast,ymd,onHub:()=>!!$("notebox"),refreshHub(){noteCard();gCard();}};
 window.addEventListener("hashchange",route);
-setInterval(()=>{if(cur&&document.visibilityState==="visible"){S.time[cur.day]=(S.time[cur.day]||0)+5;dayLog().s+=5;if(S.time[cur.day]%30===0)save();}},5000);
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")save();});
+/* study time counts only while the student is active: it stops 2 minutes after the last tap, scroll or key, and starts again when they come back.
+   S.am keeps the active seconds per minute for each lesson, so the same minute on two devices is counted once when records are grouped. */
+let lastAct=Date.now();const act=()=>{lastAct=Date.now();};["pointerdown","keydown","scroll","wheel","touchstart","input"].forEach(ev=>window.addEventListener(ev,act,{passive:true,capture:true}));
+setInterval(()=>{if(cur&&document.visibilityState==="visible"&&Date.now()-lastAct<120000){S.time[cur.day]=(S.time[cur.day]||0)+5;dayLog().s+=5;
+  const m=Math.floor(Date.now()/60000);S.am=S.am||{};const a=S.am[cur.day]=S.am[cur.day]||{};a[m]=Math.min(60,(a[m]||0)+5);if(S.time[cur.day]%30===0)save();}},5000);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")save();else act();});
 route();
 }
 </script>
@@ -966,7 +1042,7 @@ const KLFB = window.KLFB = {
   who: () => user ? (user.isAnonymous ? "Signed in anonymously" : "Signed in as " + (user.email || "Google user")) : "Not signed in",
   queue() { clearTimeout(timer); timer = setTimeout(push, 4000); },
   flush() { clearTimeout(timer); return push(); },
-  students, sendNote, notesFor, markRead, linkGoogle, googleSignIn, signOut,
+  students, sendNote, notesFor, markRead, deleteNote, reply, replySeen, setGroup, linkGoogle, googleSignIn, signOut,
   async removeStudent(sid) { try { await F.deleteDoc(F.doc(db, "students", sid)); } catch (e) { console.warn(e); } }
 };
 
@@ -1068,7 +1144,9 @@ async function students() {
     const qs = await F.getDocs(F.collection(db, "students"));
     const list = qs.docs.map(d => {
       const x = d.data(), s = x.summary || {};
-      return { days: {}, missed: [], streak: 0, last: "", cleared: 0, reports: 0, ...s, sid: d.id, name: x.displayName || "(no name)", cls: x.classGroup || "", you: d.id === user.uid };
+      let st = null; try { st = x.state ? JSON.parse(x.state) : null; } catch (e) {}
+      return { days: {}, missed: [], streak: 0, last: "", cleared: 0, reports: 0, ...s, sid: d.id, name: x.displayName || "(no name)", cls: x.classGroup || "", you: d.id === user.uid,
+        groupId: x.groupId || "", replies: x.replies || {}, replySeen: x.replySeen || {}, st };
     });
     return { list, live: true };
   } catch (e) {
@@ -1076,13 +1154,28 @@ async function students() {
     KLFB.err = "Could not load the class (" + (e && e.code || e) + ")"; console.warn("Could not load the class", e); return null;
   }
 }
-async function sendNote(sid, text) {
-  await F.addDoc(F.collection(db, "students", sid, "notes"), { text: String(text).slice(0, 2000), at: new Date().toISOString(), readAt: "" });
+async function sendNote(sid, text, mid, at) {
+  await F.addDoc(F.collection(db, "students", sid, "notes"), { text: String(text).slice(0, 2000), at: at || new Date().toISOString(), readAt: "", mid: mid || "" });
+}
+/* teacher: delete one copy of a note */
+async function deleteNote(sid, id) { await F.deleteDoc(F.doc(db, "students", sid, "notes", id)); }
+/* student: a reply is saved on their own record, so it is kept with the rest of their progress */
+async function reply(key, r) {
+  try { await F.setDoc(F.doc(db, "students", user.uid), { replies: { [key]: r } }, { merge: true }); } catch (e) { console.warn("Reply not saved online", e); }
+}
+/* teacher: mark replies as seen (the unread badge goes away) */
+async function replySeen(sid, keys) {
+  const t = new Date().toISOString(), o = {}; keys.forEach(k => o[k] = t);
+  try { await F.setDoc(F.doc(db, "students", sid), { replySeen: o }, { merge: true }); } catch (e) { console.warn(e); }
+}
+/* teacher: link a record to a group (gid), or unlink it (null). Only this one field changes: the record itself is never touched */
+async function setGroup(sid, gid) {
+  await F.setDoc(F.doc(db, "students", sid), { groupId: gid || F.deleteField() }, { merge: true });
 }
 async function notesFor(sid) {
   try {
     const qs = await F.getDocs(F.collection(db, "students", sid, "notes"));
-    return qs.docs.map(d => ({ id: d.id, text: d.data().text, at: d.data().at, read: d.data().readAt || "" })).sort((a, b) => a.at < b.at ? -1 : 1);
+    return qs.docs.map(d => ({ id: d.id, mid: d.data().mid || "", text: d.data().text, at: d.data().at, read: d.data().readAt || "" })).sort((a, b) => a.at < b.at ? -1 : 1);
   } catch (e) { console.warn("Could not load notes", e); return null; }
 }
 async function markRead(sid, id) {
