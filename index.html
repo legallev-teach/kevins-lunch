@@ -972,12 +972,13 @@ async function classView(){cur=null;refreshBar();$("app").innerHTML=`<div class=
   $("app").innerHTML=`<section class="band"><div class="wrap"><p class="kick">Teacher · ${nice(t)}</p><h1>Class dashboard</h1>${S.fakeToday?`<p class="note">This page uses the real date. Your "Pretend today is" setting only changes the lessons you see.</p>`:""}<p>${todayL?`Today is Day ${todayL.day}: ${esc(todayL.title)}.`:"No lesson today."} Tap a student to see more and send them a note.</p>
   <div class="stats"><div><b>${active} / ${J.length}</b><span>opened it today</span></div><div><b>${avg}</b><span>lessons done (average)</span></div><div><b>${due.length}</b><span>lessons open so far</span></div><div><b>${nudge}</b><span>need a nudge</span></div></div></div></section>
   <div class="wrap sec">${live?`<p class="note" style="margin-top:0">Live from Firebase: every student who has signed in. ${esc(KLFB.who())} · <button class="linkish" id="tOut">Sign out of Google on this device</button></p>`:`<div class="info" style="margin-bottom:14px"><b>Offline preview</b>Right now this page can only see progress saved on this device: your own test run (marked "you, this device") and five sample students to show how it will look. When this device can reach Firebase, every student's real progress appears here instead.${window.KLFB&&KLFB.err?`<br><small>Reason: ${esc(KLFB.err)}</small>`:""}</div>`}
-  <div class="card" id="inbox" style="margin-bottom:14px"></div>
+  <div class="card" style="margin-bottom:14px"><h2 style="margin:0 0 6px;font-size:22px">All the data</h2><p class="note" style="margin:0 0 10px">One Excel file with everything each student did: who to check on first (with when each device last saved to the server), totals per student, every lesson, minutes and questions per date, every answer, and the questions still to get right. Opens in Excel or Google Sheets. It has scores, so it is for you only.</p><button type="button" class="btn gold" id="xlDl">Download all the data (Excel)</button></div><div class="card" id="inbox" style="margin-bottom:14px"></div>
   <div style="overflow-x:auto"><table class="tbl dash"><tr>${SORTS.map(([k,lab])=>`<th><button class="sorth${srt.k===k?" on":""}" data-sort="${k}" title="Sort by ${lab.toLowerCase()}">${lab}${srt.k===k?(srt.rev?" ▲":" ▼"):""}</button></th>`).join("")}<th></th></tr>${J.sort(sorter(srt)).map(row).join("")}</table></div>
   <p class="note" style="margin-top:6px">Sorted by ${SORTS.find(x=>x[0]===srt.k)[2]}${srt.rev?" (reversed)":""}. Tap a column heading to sort by it, and tap it again to reverse. Tap "Notes for you" to put "I need help" replies back at the top.</p>
   ${nHid?`<p class="note"><button class="linkish" id="hidT">${classView.showHid?"Hide the "+nHid+" hidden student"+(nHid>1?"s":"")+" again":"Show "+nHid+" hidden student"+(nHid>1?"s":"")}</button> (hidden on this device only, for test runs)</p>`:""}<p><button class="btn ghost" id="allRep">Copy every parent update (one message per student)</button></p>${weekPanel()}${cardsPanel(J)}<p class="note">Dots: <i class="dk y"></i> done · <i class="dk p"></i> started · <i class="dk n"></i> not started, one per lesson open so far. With "Notes for you", replies saying "I need help" come first, then other new replies, then students who need a nudge. Whatever the order, a red "Needs help" badge marks those students.</p>
   <div id="sdetail"></div><p><a class="btn ghost" href="#">Back to the route</a></p></div>`;
   bindInbox();bindCardsPanel();bindWeekPanel();
+  $("xlDl").onclick=async()=>{const b=$("xlDl");b.disabled=true;b.textContent="Reading every record…";try{saveBlob(await dataBook(classView.J||[]),`Kevins Lunch data ${realDay()}.xlsx`);toast("Downloaded. Open it in Excel or Google Sheets.");}catch(e){console.warn(e);toast("That didn't work. Check the internet and try again.");}b.disabled=false;b.textContent="Download all the data (Excel)";};
   if($("allRep"))$("allRep").onclick=async()=>{const t=J.filter(x=>!x.s.demo).map(x=>parentReport(x.s,x.j)).join("\n\n━━━━━━━━━━\n\n");if(!t)return toast("No real students to report on yet.");try{await navigator.clipboard.writeText(t);}catch(e){}toast("Copied "+J.filter(x=>!x.s.demo).length+" updates. Paste them one at a time.");};
   $("app").querySelectorAll("[data-sort]").forEach(b=>b.onclick=()=>{const k=b.dataset.sort,o=sortPref();try{localStorage.setItem("kl.sort",JSON.stringify({k,rev:o.k===k?!o.rev:false}));}catch(e){}classView();});
   const hb=$("hidT");if(hb)hb.onclick=()=>{classView.showHid=!classView.showHid;classView();};
@@ -1069,6 +1070,65 @@ function bindCardsPanel(){const box=$("cardsbox");if(!box)return;bindCards(box);
       files.push({name:"Messages.txt",blob:new Blob(["\ufeff"+txt],{type:"text/plain"})});saveBlob(await makeZip(files),"Kevins Lunch cards "+realDay()+".zip");toast("Downloaded "+rows.length+" card"+(rows.length>1?"s":"")+".");}
     catch(e){console.warn(e);toast("Something went wrong making the cards. Try fewer at a time.");}
     b.disabled=false;b.textContent="Download all ticked cards (one zip file)";};}
+/* ---------- full data export (Andrew, 18 Dec): everything each student did, as an Excel file, for analysis. For Mr. Legall only. ---------- */
+const xEsc=v=>String(v).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,"");
+function xSheet(rows,widths){const col=i=>{let s="";i++;while(i){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26);}return s;};
+  const body=rows.map((r,ri)=>`<row r="${ri+1}">`+r.map((v,ci)=>{const ref=col(ci)+(ri+1),st=ri===0?' s="1"':"";if(v==null||v==="")return "";
+    return typeof v==="number"&&isFinite(v)?`<c r="${ref}"${st}><v>${v}</v></c>`:`<c r="${ref}" t="inlineStr"${st}><is><t xml:space="preserve">${xEsc(v)}</t></is></c>`;}).join("")+"</row>").join("");
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${(widths||rows[0].map(()=>14)).map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${body}</sheetData>${rows.length>1?`<autoFilter ref="A1:${col(rows[0].length-1)}${rows.length}"/>`:""}</worksheet>`;}
+async function xBook(sheets){const T=s=>new Blob([s],{type:"application/xml"}),n=sheets.length;
+  const files=[{name:"[Content_Types].xml",blob:T(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((s,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>`)},
+    {name:"_rels/.rels",blob:T(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`)},
+    {name:"xl/workbook.xml",blob:T(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets.map((s,i)=>`<sheet name="${xEsc(s.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join("")}</sheets></workbook>`)},
+    {name:"xl/_rels/workbook.xml.rels",blob:T(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join("")}<Relationship Id="rId${n+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`)},
+    {name:"xl/styles.xml",blob:T(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE3F6EA"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="2"><xf/><xf fontId="1" fillId="2" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`)},
+    ...sheets.map((s,i)=>({name:`xl/worksheets/sheet${i+1}.xml`,blob:T(xSheet(s.rows,s.widths))}))];
+  const z=await makeZip(files);return new Blob([z],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});}
+const xWhen=iso=>{if(!iso)return "";const d=new Date(iso);return isNaN(d)?"":d.toLocaleString("en-CA",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).replace(",","");};
+const xDays=iso=>{if(!iso)return "";return Math.floor((parse(realDay())-parse(ymd(new Date(iso))))/864e5);};
+const xQ=id=>{for(const l of ALL){const q=l.qs&&l.qs[id];if(q)return String(q.q||"").replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim();}return "";};
+async function dataBook(J){const t=realDay(),due=L.filter(l=>!l.bonus&&l.date<=t),rows=J.filter(x=>!x.s.you).slice().sort((a,b)=>a.s.cls.localeCompare(b.s.cls)||a.s.name.localeCompare(b.s.name));
+  const recs=x=>x.s.members||[x.s],saved=x=>recs(x).map(m=>m.saved||"").sort().pop()||"";
+  /* daily logs from the server (minutes and questions per calendar date), one read per record */
+  const logs={};if(window.KLFB&&KLFB.ready&&KLFB.logs)await Promise.all(rows.flatMap(x=>recs(x).filter(m=>!m.demo).map(async m=>{logs[m.sid]=await KLFB.logs(m.sid);})));
+  const lastSaveAny=rows.map(saved).sort().pop()||"";
+  /* 1. who to check on */
+  const status=x=>{const s=x.s,j=x.j,sv=saved(x),g=sv?xDays(sv):s.last?xDays(s.last+"T12:00"):null,cur=due.find(l=>s.days[l.day]&&!s.days[l.day].done);
+    if(!s.last&&!sv)return [1,"Never opened (no record has reached the server)"];
+    if(g!=null&&g>=2)return [2,`${sv?"Nothing saved":"Not opened"} for ${g} days`+(cur?` (stopped part-way through Day ${cur.day})`:"")];
+    if(j.behind>=2)return [3,`Active, but ${j.behind} lessons behind`];
+    if(g===1)return [4,"Last saved yesterday"];
+    return [5,j.behind?"Active, 1 lesson behind":"Active and up to date"];};
+  const chk=[["Concern (1 = most)","What it looks like","Student","Class","Last saved to server","Days since last save","Last opened (device date)","Lessons done","Lessons open so far","Behind by","In progress","Devices / records","Total app visits"]];
+  rows.map(x=>({x,st:status(x)})).sort((a,b)=>a.st[0]-b.st[0]||a.x.s.name.localeCompare(b.x.s.name)).forEach(({x,st})=>{const s=x.s,j=x.j,sv=saved(x),cur=due.find(l=>s.days[l.day]&&!s.days[l.day].done),d=cur&&s.days[cur.day];
+    chk.push([st[0],st[1],s.name,s.cls,xWhen(sv),sv?xDays(sv):"",s.last||"",j.doneN,j.due.length,j.behind,cur?`Day ${cur.day}, step ${(d.step||0)+1}${d.nsteps?" of "+d.nsteps:""}`:"",recs(x).length,recs(x).reduce((a,m)=>a+(m.sessions||0),0)||""]);});
+  chk.push([]);chk.push(["","Most recent save from any student: "+(xWhen(lastSaveAny)||"none")+". If this is recent, the server is working; a quiet student is then quiet on their own device (not studying, no internet, or a cleared browser that started a new record)."]);
+  /* 2. one row per student */
+  const stu=[["Student","Class","Lessons done","Lessons open so far","Behind by","Points","Points possible","Score %","Minutes (all lessons)","Questions answered (first tries)","Right first try","Wrong first try","Still to get right","Missed then got right","Streak","Last opened","Last saved to server","Replies to notes","Needs help reply"]];
+  rows.forEach(x=>{const s=x.s,j=x.j,pts=Object.values(s.days).reduce((a,d)=>a+(d.pts||0),0),max=Object.values(s.days).reduce((a,d)=>a+(d.max||0),0),first={};
+    recs(x).forEach(m=>Object.entries(((m.st||{}).ans)||{}).forEach(([id,a])=>{if(isWarm(id))return;if(!first[id]||(a.at||1e15)<(first[id].at||1e15))first[id]=a;}));
+    const fa=Object.values(first),reps=Object.values(s.replies||{});
+    stu.push([s.name,s.cls,j.doneN,j.due.length,j.behind,pts,max,max?Math.round(pts/max*100):"",Math.round(j.time/60),fa.length||(s.right||0)+(s.wrong||0),fa.length?fa.filter(a=>a.ok).length:(s.right||0),fa.length?fa.filter(a=>a.ok===false).length:(s.wrong||0),(s.missed||[]).length,s.cleared||0,s.streak||0,s.last||"",xWhen(saved(x)),reps.length,reps.some(r=>r.kind==="help")?"YES":""]);});
+  /* 3. one row per student per lesson */
+  const les=[["Student","Class","Day","Lesson","Lesson date","Status","Finished on","Finished on time?","Points","Points possible","Score %","Minutes","Step reached","Steps in lesson","Still to do"]];
+  rows.forEach(x=>{const s=x.s;L.concat(window.BONUS?[window.BONUS]:[]).filter(l=>l.date<=t||s.days[l.day]).forEach(l=>{const d=s.days[l.day];
+    les.push([s.name,s.cls,l.day,l.title,l.bonus?"bonus":l.date,d&&d.done?"Done":d?"Started":"Not started",d&&d.done||"",d&&d.done&&!l.bonus?(d.done<=l.date?"Yes":"No, caught up later"):"",d?d.pts:"",d&&d.max?d.max:"",d&&d.max?Math.round(d.pts/d.max*100):"",d?Math.round((d.time||0)/60):"",d&&!d.done?(d.step||0)+1:"",d&&d.nsteps||"",d&&d.left&&d.left.length?d.left.join("; "):""]);});});
+  /* 4. activity per calendar date (from the server's daily logs) */
+  const act=[["Student","Class","Date","Minutes studied","Questions attempted","Questions right"]];
+  rows.forEach(x=>{const by={};recs(x).forEach(m=>(logs[m.sid]||[]).forEach(g=>{const o=by[g.date]=by[g.date]||{m:0,q:0,c:0};o.m+=g.minutesStudied||0;o.q+=g.questionsAttempted||0;o.c+=g.questionsCorrect||0;}));
+    Object.keys(by).sort().forEach(dt=>act.push([x.s.name,x.s.cls,dt,by[dt].m,by[dt].q,by[dt].c]));});
+  if(act.length===1)act.push(["(no daily logs: offline preview, or nothing saved yet)"]);
+  /* 5. every answer */
+  const ans=[["Student","Class","Day","Question id","Kind","Right?","Points","Answered at","Question"]];
+  rows.forEach(x=>recs(x).forEach(m=>Object.entries(((m.st||{}).ans)||{}).sort((a,b)=>(a[1].at||0)-(b[1].at||0)).forEach(([id,a])=>{const base=id.replace(/^r\d+\|/,"").replace(/^rc-/,"");
+    ans.push([x.s.name,x.s.cls,a.day??"",id,/^r\d+\|/.test(id)?"Second chance (warm-up)":/^rc-/.test(id)?"Recall warm-up":a.right!=null?"Prediction":"Lesson question",a.ok===true?"Right":a.ok===false?"Wrong":"",a.pts||0,a.at?xWhen(new Date(a.at).toISOString()):"",xQ(base)]);})));
+  if(ans.length===1)ans.push(["(no answers yet: offline preview uses sample students with no answer detail)"]);
+  /* 6. still to get right */
+  const mis=[["Student","Class","Day","Question id","Question"]];rows.forEach(x=>(x.s.missed||[]).forEach(m=>mis.push([x.s.name,x.s.cls,m.day,m.id,xQ(m.id)||m.q])));
+  /* 7. raw records (one per device sign-in) */
+  const raw=[["Student (as typed)","Class","Shown under","Record id","Last saved to server","App visits","Last opened (device date)","Lessons done on this record"]];
+  rows.forEach(x=>recs(x).forEach(m=>raw.push([m.name,m.cls,x.s.name,m.sid,xWhen(m.saved),m.sessions||"",m.last||"",Object.values(m.days||{}).filter(d=>d.done).length])));
+  return xBook([{name:"Who to check on",rows:chk,widths:[10,48,22,9,18,10,14,9,9,9,18,10,10]},{name:"Students",rows:stu,widths:[22,9,9,9,9,9,9,9,10,12,10,10,10,10,8,13,18,9,9]},{name:"Lessons",rows:les,widths:[22,9,6,34,11,11,12,18,8,8,8,8,8,8,40]},{name:"Daily activity",rows:act,widths:[22,9,12,10,12,12]},{name:"Every answer",rows:ans,widths:[22,9,6,14,22,8,7,17,80]},{name:"Still to get right",rows:mis,widths:[22,9,6,14,80]},{name:"Records",rows:raw,widths:[22,9,22,30,18,9,14,10]}]);}
 /* ---------- weekend summary pack (Andrew, 18 Dec): one zip with a "my week" hype card per student, ready-to-paste messages, and a detailed teacher report ---------- */
 const TEASE={6:"Why does Grandma's doctor tell her to cut the salt? Osmosis has the answer.",7:"Follow Kevin's lunch from the first bite all the way into his blood.",8:"How does a dasheen leaf make food out of air, water and light?",9:"Who eats who in Grandma's garden, and where does all that energy go?",10:"Meet the tiny helpers that make digestion fast.",11:"What happens to the helpers when it gets too hot, too sour or too crowded?"};
 function weekOf(t){const ls=L.filter(l=>!l.bonus),due=ls.filter(l=>l.date<=t),wk=(due[due.length-1]||ls[0]).week,days=ls.filter(l=>l.week===wk),next=ls.find(l=>l.date>t);
@@ -1347,6 +1407,7 @@ const KLFB = window.KLFB = {
   flush() { clearTimeout(timer); return push(); },
   students, sendNote, notesFor, markRead, deleteNote, reply, replySeen, setGroup, linkGoogle, googleSignIn, signOut,
   findName, saveName, claim, backfillNames,
+  async logs(sid) { try { const q = await F.getDocs(F.collection(db, "students", sid, "dailyLogs")); return q.docs.map(d => ({ date: d.id, ...d.data() })); } catch (e) { console.warn(e); return []; } },
   async removeStudent(sid) { try { await F.deleteDoc(F.doc(db, "students", sid)); } catch (e) { console.warn(e); } }
 };
 
@@ -1511,7 +1572,8 @@ async function students() {
       const x = d.data(), s = x.summary || {};
       let st = null; try { st = x.state ? JSON.parse(x.state) : null; } catch (e) {}
       return { days: {}, missed: [], streak: 0, last: "", cleared: 0, reports: 0, ...s, sid: d.id, name: x.displayName || "(no name)", cls: x.classGroup || "", you: d.id === user.uid,
-        groupId: x.groupId || "", replies: x.replies || {}, replySeen: x.replySeen || {}, st };
+        groupId: x.groupId || "", replies: x.replies || {}, replySeen: x.replySeen || {}, st,
+        saved: x.updatedAt && x.updatedAt.toDate ? x.updatedAt.toDate().toISOString() : "", sessions: x.totalSessions || 0 };
     });
     return { list, live: true };
   } catch (e) {
