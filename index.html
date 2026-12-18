@@ -326,6 +326,24 @@ textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 @keyframes zglow{0%,100%{box-shadow:0 0 0 0 rgba(255,201,60,0)}50%{box-shadow:0 0 12px 3px rgba(255,201,60,.55)}}
 .ubadge{position:absolute;top:-8px;left:-8px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--gold);color:#3a2a00;font:800 13px/22px Inter,system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px var(--card)}
 @media (prefers-reduced-motion:reduce){.unhide,.unhide .zan{animation:none!important}}
+/* home-page calendar (Andrew, 18 Dec): pops up gently on arrival, then shrinks to a small button. Never covers the whole screen. */
+.calfab{position:fixed;right:14px;bottom:16px;z-index:40;display:flex;align-items:center;gap:6px;min-height:48px;padding:6px 16px;border-radius:24px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:800;font-size:17px;box-shadow:0 6px 18px rgba(0,0,0,.18);cursor:pointer;transition:opacity .4s,transform .4s}
+.calfab b{color:var(--lime)}.calfab.off{opacity:0;transform:scale(.6);pointer-events:none}
+.calpop{position:fixed;left:50%;bottom:16px;z-index:41;width:min(420px,calc(100% - 24px));max-height:58vh;overflow:auto;background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:22px;padding:14px 16px 12px;box-shadow:0 14px 40px rgba(0,0,0,.25);transform:translateX(-50%);transition:opacity .5s ease,transform .5s ease;transform-origin:100% 100%}
+.calpop.min{opacity:0;transform:translateX(-50%) translateY(24px) scale(.92);pointer-events:none}
+.calpop h3{margin:0;font-size:19px}.calpop .calx{position:absolute;right:8px;top:6px;border:0;background:none;color:var(--soft);font-size:24px;min-width:44px;min-height:44px;cursor:pointer}
+.calbar{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin:8px 0 10px}.calbar i{display:block;height:100%;background:var(--lime);border-radius:5px;transition:width .8s ease}
+.calwk{font-size:12px;font-weight:800;color:var(--soft);text-transform:uppercase;letter-spacing:.04em;margin:8px 0 4px}
+.calrow{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.calday{min-height:44px;border-radius:12px;border:2px solid var(--line);background:transparent;color:var(--soft);font:inherit;font-size:12px;font-weight:700;padding:4px 2px;line-height:1.15;cursor:default}
+.calday b{display:block;font-size:17px;color:var(--ink)}
+.calday.y{background:color-mix(in srgb,var(--lime) 18%,transparent);border-color:var(--lime);color:var(--lime);cursor:pointer}.calday.y b{color:var(--lime)}
+.calday.r{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 16%,transparent);cursor:pointer}.calday.t{box-shadow:0 0 0 3px var(--gold)}
+.calday.g{border-style:dashed;opacity:.55}.calday.on{outline:3px solid var(--ink);outline-offset:1px}
+.calinfo{margin:10px 0 0;padding:10px 12px;border-radius:14px;background:color-mix(in srgb,var(--lime) 10%,transparent);font-size:15px}.calinfo ul{margin:4px 0 0;padding-left:20px}
+.caldots{display:flex;gap:5px;flex-wrap:wrap;margin:2px 0 2px}.caldots i{width:22px;height:22px;border-radius:50%;border:2px solid var(--line)}.caldots i.y{background:var(--lime);border-color:var(--lime)}.caldots i.r{border-color:var(--gold)}
+.calpop.peek{cursor:pointer;padding-bottom:10px}.calpop.peek .calfull,.calpop:not(.peek) .caldots,.calpop:not(.peek) .calpeek{display:none}.calpeek{font-size:13px;color:var(--soft);margin:6px 0 0}
+@media(prefers-reduced-motion:reduce){.calpop,.calfab{transition:none}}
 .unhide:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .mnote{border-left:7px solid var(--gold);background:color-mix(in srgb,var(--gold) 10%,var(--card))}
 .sorth{all:unset;cursor:pointer;font:inherit;font-weight:700;white-space:nowrap;border-bottom:2px dotted currentColor}.sorth.on{color:var(--lime);border-bottom-style:solid}.sorth:focus-visible{outline:2px solid currentColor;outline-offset:2px}
@@ -731,11 +749,38 @@ function hub(){
   const grew=done>(S.leavesSeen||0);
   $("app").innerHTML=`<section class="band hubband"><div class="wrap">${bush(done,grew)}<p class="kick">Hi ${esc(S.name.split(" ")[0])} · ${esc(S.cls)}</p><h1>Kevin's Lunch</h1><p>${st>1?`${st} days in a row. Keep it going!`:done?"Every lesson you finish makes January easier.":"About 40 minutes a day. You can do this."}</p>
   <p class="note svb" style="margin:6px 0 0;color:inherit;opacity:.9"></p><div class="stats"><div><b>${done} / ${ALL.length}</b><span>lessons done</span></div><div><b>${st}</b><span>day streak</span></div><div><b>${total}</b><span>points</span></div><div><b>${fmtT(time)}</b><span>studied</span></div></div></div></section>
-  <div class="wrap sec"><div id="notebox"></div><div id="gbox"></div><div id="prelim"><div class="unrow"><button class="unhide" id="unhide" hidden aria-label="Bring back the cards you swiped away" title="Bring them back!"><i class="zan" aria-hidden="true"></i><span class="ubadge"></span></button></div>${bonusCard()}${todayCard()}</div><p class="note">Each lesson shows the points you earned out of the points it offers. Points come from correct first answers, from making predictions, and from checking your own writing. Questions you miss come back in a later warm-up as a second chance, and warm-up points are bonus points. Finish every step to complete a lesson. Weekends and holidays never break your streak.</p><ol class="route">${stops}${bonusStop()}${journeyStop()}</ol></div>`;
+  <div class="wrap sec"><div id="notebox"></div><div id="gbox"></div><div id="prelim"><div class="unrow"><button class="unhide" id="unhide" hidden aria-label="Bring back the cards you swiped away" title="Bring them back!"><i class="zan" aria-hidden="true"></i><span class="ubadge"></span></button></div>${bonusCard()}${todayCard()}</div><p class="note">Each lesson shows the points you earned out of the points it offers. Points come from correct first answers, from making predictions, and from checking your own writing. Questions you miss come back in a later warm-up as a second chance, and warm-up points are bonus points. Finish every step to complete a lesson. Weekends and holidays never break your streak.</p><ol class="route">${stops}${bonusStop()}${journeyStop()}</ol></div>${calHTML().html}`;
   if(allDone()&&!S.journeySeen){S.journeySeen=today();save();setTimeout(()=>{location.hash="#journey";},700);}
-  noteCard();gCard();prelim();
+  noteCard();gCard();prelim();calBind();
   clearTimeout(hub.t);hub.t=setTimeout(()=>{S.seen=seenNow;S.leavesSeen=done;save();},Math.max(1800,600+k*300));
 }
+/* ---------- home-page calendar (Andrew, 18 Dec): "Days out of 11". Opens gently the first time the route is shown in a visit,
+   closes by itself after a few seconds (unless the student is using it) and shrinks to the 📅 button. Tap a finished day to see what you did. ---------- */
+function calHTML(){const t=today(),ls=L.filter(l=>!l.bonus),n=ls.length,dn=ls.filter(l=>S.done[l.day]).length,wks=[...new Set(ls.map(l=>l.week))];
+  const cell=l=>{const d=!!S.done[l.day],r=!d&&open(l)&&l.ready;return `<button type="button" class="calday${d?" y":r?" r":""}${l.date===t?" t":""}" data-cd="${l.day}"${d||r?"":" disabled"} aria-label="Day ${l.day}${d?", done":r?", ready":", opens "+short(l.date)}"><b>${d?"✓":l.day}</b>${["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][parse(l.date).getDay()]} ${+l.date.slice(8)}</button>`;};
+  const week=w=>{const days=ls.filter(l=>l.week===w),first=parse(days[0].date),mon=new Date(first);mon.setDate(first.getDate()-((first.getDay()+6)%7));
+    const cells=[0,1,2,3,4].map(i=>{const d=new Date(mon);d.setDate(mon.getDate()+i);const s=ymd(d),l=days.find(x=>x.date===s);return l?cell(l):`<span class="calday g" aria-hidden="true"><b>–</b>${BREAKS[s]?"Holiday":"No lesson"}</span>`;}).join("");
+    return `<p class="calwk">${esc(w)}</p><div class="calrow">${cells}</div>`;};
+  const B=window.BONUS,bd=B&&S.done[B.day];
+  return {dn,n,html:`<div class="calpop min" id="calpop" role="dialog" aria-label="Your calendar"><button type="button" class="calx" id="calx" aria-label="Close the calendar">×</button>
+    <h3>📅 ${dn} of ${n} days done</h3><div class="calbar"><i style="width:0" data-w="${Math.round(dn/n*100)}%"></i></div>
+    <div class="caldots" aria-hidden="true">${ls.map(l=>`<i class="${S.done[l.day]?"y":open(l)&&l.ready?"r":""}"></i>`).join("")}</div><p class="calpeek">Tap to open your calendar</p><div class="calfull">${wks.map(week).join("")}${B?`<p class="calwk">Bonus day</p><div class="calrow"><button type="button" class="calday${bd?" y":open(B)?" r":""}" data-cd="${B.day}"${bd||open(B)?"":" disabled"} style="grid-column:span 2"><b>${bd?"✓":"★"}</b>${esc(B.title)}</button></div>`:""}
+    <div id="calinfo"></div><p class="note" style="margin:8px 0 0;font-size:13px">Tap a green day to see what you did. Gaps are holidays, so they never count against you.</p></div></div>
+    <button type="button" class="calfab off" id="calfab" aria-label="Open your calendar: ${dn} of ${n} days done">📅 <b>${dn}</b>/${n}</button>`};}
+function calBind(){const pop=$("calpop"),fab=$("calfab");if(!pop||!fab)return;let timer=null,busy=false;
+  const shut=()=>{clearTimeout(timer);pop.classList.add("min");fab.classList.remove("off");};
+  const show=auto=>{fab.classList.add("off");pop.classList.toggle("peek",!!auto);pop.classList.remove("min");requestAnimationFrame(()=>pop.querySelectorAll(".calbar i").forEach(i=>i.style.width=i.dataset.w));
+    clearTimeout(timer);if(auto)timer=setTimeout(()=>{if(!busy)shut();},5000);};
+  ["pointerdown","focusin","scroll"].forEach(ev=>pop.addEventListener(ev,()=>{busy=true;clearTimeout(timer);},{passive:true}));
+  $("calx").onclick=e=>{e.stopPropagation();shut();};fab.onclick=()=>show(false);pop.addEventListener("click",()=>{if(pop.classList.contains("peek"))pop.classList.remove("peek");});
+  document.addEventListener("keydown",function k(e){if(!document.body.contains(pop))return document.removeEventListener("keydown",k);if(e.key==="Escape")shut();});
+  pop.querySelectorAll("[data-cd]").forEach(b=>b.onclick=()=>{const d=+b.dataset.cd,l=ALL.find(x=>x.day===d),box=$("calinfo");if(!l)return;
+    pop.querySelectorAll(".calday.on").forEach(x=>x.classList.remove("on"));b.classList.add("on");
+    if(S.done[d])box.innerHTML=`<div class="calinfo"><b>Day ${d}: ${esc(l.title)}</b><br><small>Finished ${short(S.done[d])} · ${fmtT(S.time[d]||0)} of study</small>${(l.can||[]).length?`<br>You learned to:<ul>${l.can.map(c=>`<li>${esc(String(c).replace(/^I can\s+/i,"").replace(/\.$/,""))}</li>`).join("")}</ul>`:""}<a class="btn ghost" href="#day-${d}" style="margin-top:8px">Look back at it</a></div>`;
+    else box.innerHTML=`<div class="calinfo"><b>Day ${d}: ${esc(l.title)}</b><br>Ready for you. About 40 minutes.<br><a class="btn" href="#day-${d}" style="margin-top:8px">Start it</a></div>`;});
+  /* pop up once per visit (closing the app and opening it again counts as a new visit) */
+  let seen=false;try{seen=sessionStorage.getItem("kl.calShown")===today();sessionStorage.setItem("kl.calShown",today());}catch(e){}
+  if(seen)fab.classList.remove("off");else setTimeout(()=>show(true),900);}
 /* top cards on the path: swipe sideways to put one away; the small button brings them back. A card comes back by itself when its heading changes (a new day, a new state). The overdue bonus reminder cannot be swiped away. */
 function prelim(){
   const box=$("prelim"),btn=$("unhide");if(!box||!btn)return;S.hid=S.hid||{};
