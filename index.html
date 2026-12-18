@@ -326,6 +326,24 @@ textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 @keyframes zglow{0%,100%{box-shadow:0 0 0 0 rgba(255,201,60,0)}50%{box-shadow:0 0 12px 3px rgba(255,201,60,.55)}}
 .ubadge{position:absolute;top:-8px;left:-8px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--gold);color:#3a2a00;font:800 13px/22px Inter,system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px var(--card)}
 @media (prefers-reduced-motion:reduce){.unhide,.unhide .zan{animation:none!important}}
+/* home-page calendar (Andrew, 18 Dec): pops up gently on arrival, then shrinks to a small button. Never covers the whole screen. */
+.calfab{position:fixed;right:14px;bottom:16px;z-index:40;display:flex;align-items:center;gap:6px;min-height:48px;padding:6px 16px;border-radius:24px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:800;font-size:17px;box-shadow:0 6px 18px rgba(0,0,0,.18);cursor:pointer;transition:opacity .4s,transform .4s}
+.calfab b{color:var(--lime)}.calfab.off{opacity:0;transform:scale(.6);pointer-events:none}
+.calpop{position:fixed;left:50%;bottom:16px;z-index:41;width:min(420px,calc(100% - 24px));max-height:58vh;overflow:auto;background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:22px;padding:14px 16px 12px;box-shadow:0 14px 40px rgba(0,0,0,.25);transform:translateX(-50%);transition:opacity .5s ease,transform .5s ease;transform-origin:100% 100%}
+.calpop.min{opacity:0;transform:translateX(-50%) translateY(24px) scale(.92);pointer-events:none}
+.calpop h3{margin:0;font-size:19px}.calpop .calx{position:absolute;right:8px;top:6px;border:0;background:none;color:var(--soft);font-size:24px;min-width:44px;min-height:44px;cursor:pointer}
+.calbar{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin:8px 0 10px}.calbar i{display:block;height:100%;background:var(--lime);border-radius:5px;transition:width .8s ease}
+.calwk{font-size:12px;font-weight:800;color:var(--soft);text-transform:uppercase;letter-spacing:.04em;margin:8px 0 4px}
+.calrow{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.calday{min-height:44px;border-radius:12px;border:2px solid var(--line);background:transparent;color:var(--soft);font:inherit;font-size:12px;font-weight:700;padding:4px 2px;line-height:1.15;cursor:default}
+.calday b{display:block;font-size:17px;color:var(--ink)}
+.calday.y{background:color-mix(in srgb,var(--lime) 18%,transparent);border-color:var(--lime);color:var(--lime);cursor:pointer}.calday.y b{color:var(--lime)}
+.calday.r{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 16%,transparent);cursor:pointer}.calday.t{box-shadow:0 0 0 3px var(--gold)}
+.calday.g{border-style:dashed;opacity:.55}.calday.on{outline:3px solid var(--ink);outline-offset:1px}
+.calinfo{margin:10px 0 0;padding:10px 12px;border-radius:14px;background:color-mix(in srgb,var(--lime) 10%,transparent);font-size:15px}.calinfo ul{margin:4px 0 0;padding-left:20px}
+.caldots{display:flex;gap:5px;flex-wrap:wrap;margin:2px 0 2px}.caldots i{width:22px;height:22px;border-radius:50%;border:2px solid var(--line)}.caldots i.y{background:var(--lime);border-color:var(--lime)}.caldots i.r{border-color:var(--gold)}
+.calpop.peek{cursor:pointer;padding-bottom:10px}.calpop.peek .calfull,.calpop:not(.peek) .caldots,.calpop:not(.peek) .calpeek{display:none}.calpeek{font-size:13px;color:var(--soft);margin:6px 0 0}
+@media(prefers-reduced-motion:reduce){.calpop,.calfab{transition:none}}
 .unhide:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .mnote{border-left:7px solid var(--gold);background:color-mix(in srgb,var(--gold) 10%,var(--card))}
 .sorth{all:unset;cursor:pointer;font:inherit;font-weight:700;white-space:nowrap;border-bottom:2px dotted currentColor}.sorth.on{color:var(--lime);border-bottom-style:solid}.sorth:focus-visible{outline:2px solid currentColor;outline-offset:2px}
@@ -731,11 +749,38 @@ function hub(){
   const grew=done>(S.leavesSeen||0);
   $("app").innerHTML=`<section class="band hubband"><div class="wrap">${bush(done,grew)}<p class="kick">Hi ${esc(S.name.split(" ")[0])} · ${esc(S.cls)}</p><h1>Kevin's Lunch</h1><p>${st>1?`${st} days in a row. Keep it going!`:done?"Every lesson you finish makes January easier.":"About 40 minutes a day. You can do this."}</p>
   <p class="note svb" style="margin:6px 0 0;color:inherit;opacity:.9"></p><div class="stats"><div><b>${done} / ${ALL.length}</b><span>lessons done</span></div><div><b>${st}</b><span>day streak</span></div><div><b>${total}</b><span>points</span></div><div><b>${fmtT(time)}</b><span>studied</span></div></div></div></section>
-  <div class="wrap sec"><div id="notebox"></div><div id="gbox"></div><div id="prelim"><div class="unrow"><button class="unhide" id="unhide" hidden aria-label="Bring back the cards you swiped away" title="Bring them back!"><i class="zan" aria-hidden="true"></i><span class="ubadge"></span></button></div>${bonusCard()}${todayCard()}</div><p class="note">Each lesson shows the points you earned out of the points it offers. Points come from correct first answers, from making predictions, and from checking your own writing. Questions you miss come back in a later warm-up as a second chance, and warm-up points are bonus points. Finish every step to complete a lesson. Weekends and holidays never break your streak.</p><ol class="route">${stops}${bonusStop()}${journeyStop()}</ol></div>`;
+  <div class="wrap sec"><div id="notebox"></div><div id="gbox"></div><div id="prelim"><div class="unrow"><button class="unhide" id="unhide" hidden aria-label="Bring back the cards you swiped away" title="Bring them back!"><i class="zan" aria-hidden="true"></i><span class="ubadge"></span></button></div>${bonusCard()}${todayCard()}</div><p class="note">Each lesson shows the points you earned out of the points it offers. Points come from correct first answers, from making predictions, and from checking your own writing. Questions you miss come back in a later warm-up as a second chance, and warm-up points are bonus points. Finish every step to complete a lesson. Weekends and holidays never break your streak.</p><ol class="route">${stops}${bonusStop()}${journeyStop()}</ol></div>${calHTML().html}`;
   if(allDone()&&!S.journeySeen){S.journeySeen=today();save();setTimeout(()=>{location.hash="#journey";},700);}
-  noteCard();gCard();prelim();
+  noteCard();gCard();prelim();calBind();
   clearTimeout(hub.t);hub.t=setTimeout(()=>{S.seen=seenNow;S.leavesSeen=done;save();},Math.max(1800,600+k*300));
 }
+/* ---------- home-page calendar (Andrew, 18 Dec): "Days out of 11". Opens gently the first time the route is shown in a visit,
+   closes by itself after a few seconds (unless the student is using it) and shrinks to the 📅 button. Tap a finished day to see what you did. ---------- */
+function calHTML(){const t=today(),ls=L.filter(l=>!l.bonus),n=ls.length,dn=ls.filter(l=>S.done[l.day]).length,wks=[...new Set(ls.map(l=>l.week))];
+  const cell=l=>{const d=!!S.done[l.day],r=!d&&open(l)&&l.ready;return `<button type="button" class="calday${d?" y":r?" r":""}${l.date===t?" t":""}" data-cd="${l.day}"${d||r?"":" disabled"} aria-label="Day ${l.day}${d?", done":r?", ready":", opens "+short(l.date)}"><b>${d?"✓":l.day}</b>${["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][parse(l.date).getDay()]} ${+l.date.slice(8)}</button>`;};
+  const week=w=>{const days=ls.filter(l=>l.week===w),first=parse(days[0].date),mon=new Date(first);mon.setDate(first.getDate()-((first.getDay()+6)%7));
+    const cells=[0,1,2,3,4].map(i=>{const d=new Date(mon);d.setDate(mon.getDate()+i);const s=ymd(d),l=days.find(x=>x.date===s);return l?cell(l):`<span class="calday g" aria-hidden="true"><b>–</b>${BREAKS[s]?"Holiday":"No lesson"}</span>`;}).join("");
+    return `<p class="calwk">${esc(w)}</p><div class="calrow">${cells}</div>`;};
+  const B=window.BONUS,bd=B&&S.done[B.day];
+  return {dn,n,html:`<div class="calpop min" id="calpop" role="dialog" aria-label="Your calendar"><button type="button" class="calx" id="calx" aria-label="Close the calendar">×</button>
+    <h3>📅 ${dn} of ${n} days done</h3><div class="calbar"><i style="width:0" data-w="${Math.round(dn/n*100)}%"></i></div>
+    <div class="caldots" aria-hidden="true">${ls.map(l=>`<i class="${S.done[l.day]?"y":open(l)&&l.ready?"r":""}"></i>`).join("")}</div><p class="calpeek">Tap to open your calendar</p><div class="calfull">${wks.map(week).join("")}${B?`<p class="calwk">Bonus day</p><div class="calrow"><button type="button" class="calday${bd?" y":open(B)?" r":""}" data-cd="${B.day}"${bd||open(B)?"":" disabled"} style="grid-column:span 2"><b>${bd?"✓":"★"}</b>${esc(B.title)}</button></div>`:""}
+    <div id="calinfo"></div><p class="note" style="margin:8px 0 0;font-size:13px">Tap a green day to see what you did. Gaps are holidays, so they never count against you.</p></div></div>
+    <button type="button" class="calfab off" id="calfab" aria-label="Open your calendar: ${dn} of ${n} days done">📅 <b>${dn}</b>/${n}</button>`};}
+function calBind(){const pop=$("calpop"),fab=$("calfab");if(!pop||!fab)return;let timer=null,busy=false;
+  const shut=()=>{clearTimeout(timer);pop.classList.add("min");fab.classList.remove("off");};
+  const show=auto=>{fab.classList.add("off");pop.classList.toggle("peek",!!auto);pop.classList.remove("min");requestAnimationFrame(()=>pop.querySelectorAll(".calbar i").forEach(i=>i.style.width=i.dataset.w));
+    clearTimeout(timer);if(auto)timer=setTimeout(()=>{if(!busy)shut();},5000);};
+  ["pointerdown","focusin","scroll"].forEach(ev=>pop.addEventListener(ev,()=>{busy=true;clearTimeout(timer);},{passive:true}));
+  $("calx").onclick=e=>{e.stopPropagation();shut();};fab.onclick=()=>show(false);pop.addEventListener("click",()=>{if(pop.classList.contains("peek"))pop.classList.remove("peek");});
+  document.addEventListener("keydown",function k(e){if(!document.body.contains(pop))return document.removeEventListener("keydown",k);if(e.key==="Escape")shut();});
+  pop.querySelectorAll("[data-cd]").forEach(b=>b.onclick=()=>{const d=+b.dataset.cd,l=ALL.find(x=>x.day===d),box=$("calinfo");if(!l)return;
+    pop.querySelectorAll(".calday.on").forEach(x=>x.classList.remove("on"));b.classList.add("on");
+    if(S.done[d])box.innerHTML=`<div class="calinfo"><b>Day ${d}: ${esc(l.title)}</b><br><small>Finished ${short(S.done[d])} · ${fmtT(S.time[d]||0)} of study</small>${(l.can||[]).length?`<br>You learned to:<ul>${l.can.map(c=>`<li>${esc(String(c).replace(/^I can\s+/i,"").replace(/\.$/,""))}</li>`).join("")}</ul>`:""}<a class="btn ghost" href="#day-${d}" style="margin-top:8px">Look back at it</a></div>`;
+    else box.innerHTML=`<div class="calinfo"><b>Day ${d}: ${esc(l.title)}</b><br>Ready for you. About 40 minutes.<br><a class="btn" href="#day-${d}" style="margin-top:8px">Start it</a></div>`;});
+  /* pop up once per visit (closing the app and opening it again counts as a new visit) */
+  let seen=false;try{seen=sessionStorage.getItem("kl.calShown")===today();sessionStorage.setItem("kl.calShown",today());}catch(e){}
+  if(seen)fab.classList.remove("off");else setTimeout(()=>show(true),900);}
 /* top cards on the path: swipe sideways to put one away; the small button brings them back. A card comes back by itself when its heading changes (a new day, a new state). The overdue bonus reminder cannot be swiped away. */
 function prelim(){
   const box=$("prelim"),btn=$("unhide");if(!box||!btn)return;S.hid=S.hid||{};
@@ -833,7 +878,7 @@ function summary(){const days={};ALL.forEach(l=>{const p=ptsRaw(l.day),st=(S.ste
 const KL_DEMO=()=>{const t=today(),opened=L.filter(l=>l.date<=t&&!l.bonus),mk=(name,cls,doneN,acc,last,streak,missedDays)=>{const days={};opened.slice(0,doneN).forEach((l,i)=>{const m=maxDay(l.day)||240;days[l.day]={done:l.date,pts:Math.round(m*acc),max:m,time:540+((i*137)%420),step:9,nsteps:10};});
     const nx=opened[doneN];if(last&&nx&&doneN<opened.length)days[nx.day]={done:"",pts:60,max:maxDay(nx.day)||240,time:300,step:4,nsteps:10};
     const missed=missedDays.map(d=>{const l=ALL.find(x=>x.day===d);const id=l&&Object.keys(l.qs||{})[2];return id?{day:d,id,q:String(l.qs[id].q||"").replace(/<[^>]+>/g,"").slice(0,110)}:null;}).filter(Boolean);
-    return {sid:"demo-"+name.split(" ")[0].toLowerCase(),name,cls,last,streak,days,missed,wrong:missed.length*2,right:doneN*14,cleared:doneN>1?2:0,reports:0,demo:true};};
+    return {sid:"demo-"+name.toLowerCase().replace(/\W+/g,"-"),name,cls,last,streak,days,missed,wrong:missed.length*2,right:doneN*14,cleared:doneN>1?2:0,reports:0,demo:true};};
   const n=opened.length,back=d=>ymd(new Date(parse(t).getTime()-d*864e5));
   return [mk("Sample Student A","4Ania",n,.86,t,n,[]),mk("Sample Student B","4Ania",Math.max(0,n-1),.71,back(1),0,[2]),mk("Sample Student C","4Ania",Math.max(0,n-3),.55,back(4),0,[1,3]),mk("Sample Student D","4Ania",0,0,"",0,[]),mk("Sample Student E","4Ania",n,.64,t,n,[3])];};
 const NOTEKEY="kl.notes";
@@ -927,12 +972,13 @@ async function classView(){cur=null;refreshBar();$("app").innerHTML=`<div class=
   $("app").innerHTML=`<section class="band"><div class="wrap"><p class="kick">Teacher · ${nice(t)}</p><h1>Class dashboard</h1>${S.fakeToday?`<p class="note">This page uses the real date. Your "Pretend today is" setting only changes the lessons you see.</p>`:""}<p>${todayL?`Today is Day ${todayL.day}: ${esc(todayL.title)}.`:"No lesson today."} Tap a student to see more and send them a note.</p>
   <div class="stats"><div><b>${active} / ${J.length}</b><span>opened it today</span></div><div><b>${avg}</b><span>lessons done (average)</span></div><div><b>${due.length}</b><span>lessons open so far</span></div><div><b>${nudge}</b><span>need a nudge</span></div></div></div></section>
   <div class="wrap sec">${live?`<p class="note" style="margin-top:0">Live from Firebase: every student who has signed in. ${esc(KLFB.who())} · <button class="linkish" id="tOut">Sign out of Google on this device</button></p>`:`<div class="info" style="margin-bottom:14px"><b>Offline preview</b>Right now this page can only see progress saved on this device: your own test run (marked "you, this device") and five sample students to show how it will look. When this device can reach Firebase, every student's real progress appears here instead.${window.KLFB&&KLFB.err?`<br><small>Reason: ${esc(KLFB.err)}</small>`:""}</div>`}
-  <div class="card" id="inbox" style="margin-bottom:14px"></div>
+  <div class="card" style="margin-bottom:14px"><h2 style="margin:0 0 6px;font-size:22px">All the data</h2><p class="note" style="margin:0 0 10px">One Excel file with everything each student did: who to check on first (with when each device last saved to the server), totals per student, every lesson, minutes and questions per date, every answer, and the questions still to get right. Opens in Excel or Google Sheets. It has scores, so it is for you only.</p><button type="button" class="btn gold" id="xlDl">Download all the data (Excel)</button></div><div class="card" id="inbox" style="margin-bottom:14px"></div>
   <div style="overflow-x:auto"><table class="tbl dash"><tr>${SORTS.map(([k,lab])=>`<th><button class="sorth${srt.k===k?" on":""}" data-sort="${k}" title="Sort by ${lab.toLowerCase()}">${lab}${srt.k===k?(srt.rev?" ▲":" ▼"):""}</button></th>`).join("")}<th></th></tr>${J.sort(sorter(srt)).map(row).join("")}</table></div>
   <p class="note" style="margin-top:6px">Sorted by ${SORTS.find(x=>x[0]===srt.k)[2]}${srt.rev?" (reversed)":""}. Tap a column heading to sort by it, and tap it again to reverse. Tap "Notes for you" to put "I need help" replies back at the top.</p>
-  ${nHid?`<p class="note"><button class="linkish" id="hidT">${classView.showHid?"Hide the "+nHid+" hidden student"+(nHid>1?"s":"")+" again":"Show "+nHid+" hidden student"+(nHid>1?"s":"")}</button> (hidden on this device only, for test runs)</p>`:""}<p><button class="btn ghost" id="allRep">Copy every parent update (one message per student)</button></p>${cardsPanel(J)}<p class="note">Dots: <i class="dk y"></i> done · <i class="dk p"></i> started · <i class="dk n"></i> not started, one per lesson open so far. With "Notes for you", replies saying "I need help" come first, then other new replies, then students who need a nudge. Whatever the order, a red "Needs help" badge marks those students.</p>
+  ${nHid?`<p class="note"><button class="linkish" id="hidT">${classView.showHid?"Hide the "+nHid+" hidden student"+(nHid>1?"s":"")+" again":"Show "+nHid+" hidden student"+(nHid>1?"s":"")}</button> (hidden on this device only, for test runs)</p>`:""}<p><button class="btn ghost" id="allRep">Copy every parent update (one message per student)</button></p>${weekPanel()}${cardsPanel(J)}<p class="note">Dots: <i class="dk y"></i> done · <i class="dk p"></i> started · <i class="dk n"></i> not started, one per lesson open so far. With "Notes for you", replies saying "I need help" come first, then other new replies, then students who need a nudge. Whatever the order, a red "Needs help" badge marks those students.</p>
   <div id="sdetail"></div><p><a class="btn ghost" href="#">Back to the route</a></p></div>`;
-  bindInbox();bindCardsPanel();
+  bindInbox();bindCardsPanel();bindWeekPanel();
+  $("xlDl").onclick=async()=>{const b=$("xlDl");b.disabled=true;b.textContent="Reading every record…";try{saveBlob(await dataBook(classView.J||[]),`Kevins Lunch data ${realDay()}.xlsx`);toast("Downloaded. Open it in Excel or Google Sheets.");}catch(e){console.warn(e);toast("That didn't work. Check the internet and try again.");}b.disabled=false;b.textContent="Download all the data (Excel)";};
   if($("allRep"))$("allRep").onclick=async()=>{const t=J.filter(x=>!x.s.demo).map(x=>parentReport(x.s,x.j)).join("\n\n━━━━━━━━━━\n\n");if(!t)return toast("No real students to report on yet.");try{await navigator.clipboard.writeText(t);}catch(e){}toast("Copied "+J.filter(x=>!x.s.demo).length+" updates. Paste them one at a time.");};
   $("app").querySelectorAll("[data-sort]").forEach(b=>b.onclick=()=>{const k=b.dataset.sort,o=sortPref();try{localStorage.setItem("kl.sort",JSON.stringify({k,rev:o.k===k?!o.rev:false}));}catch(e){}classView();});
   const hb=$("hidT");if(hb)hb.onclick=()=>{classView.showHid=!classView.showHid;classView();};
@@ -1024,6 +1070,180 @@ function bindCardsPanel(){const box=$("cardsbox");if(!box)return;bindCards(box);
       files.push({name:"Messages.txt",blob:new Blob(["\ufeff"+txt],{type:"text/plain"})});saveBlob(await makeZip(files),"Kevins Lunch cards "+realDay()+".zip");toast("Downloaded "+rows.length+" card"+(rows.length>1?"s":"")+".");}
     catch(e){console.warn(e);toast("Something went wrong making the cards. Try fewer at a time.");}
     b.disabled=false;b.textContent="Download all ticked cards (one zip file)";};}
+/* ---------- full data export (Andrew, 18 Dec): everything each student did, as an Excel file, for analysis. For Mr. Legall only. ---------- */
+const xEsc=v=>String(v).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,"");
+function xSheet(rows,widths){const col=i=>{let s="";i++;while(i){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26);}return s;};
+  const body=rows.map((r,ri)=>`<row r="${ri+1}">`+r.map((v,ci)=>{const ref=col(ci)+(ri+1),st=ri===0?' s="1"':"";if(v==null||v==="")return "";
+    return typeof v==="number"&&isFinite(v)?`<c r="${ref}"${st}><v>${v}</v></c>`:`<c r="${ref}" t="inlineStr"${st}><is><t xml:space="preserve">${xEsc(v)}</t></is></c>`;}).join("")+"</row>").join("");
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${(widths||rows[0].map(()=>14)).map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${body}</sheetData>${rows.length>1?`<autoFilter ref="A1:${col(rows[0].length-1)}${rows.length}"/>`:""}</worksheet>`;}
+async function xBook(sheets){const T=s=>new Blob([s],{type:"application/xml"}),n=sheets.length;
+  const files=[{name:"[Content_Types].xml",blob:T(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((s,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>`)},
+    {name:"_rels/.rels",blob:T(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`)},
+    {name:"xl/workbook.xml",blob:T(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets.map((s,i)=>`<sheet name="${xEsc(s.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join("")}</sheets></workbook>`)},
+    {name:"xl/_rels/workbook.xml.rels",blob:T(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join("")}<Relationship Id="rId${n+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`)},
+    {name:"xl/styles.xml",blob:T(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE3F6EA"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="2"><xf/><xf fontId="1" fillId="2" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`)},
+    ...sheets.map((s,i)=>({name:`xl/worksheets/sheet${i+1}.xml`,blob:T(xSheet(s.rows,s.widths))}))];
+  const z=await makeZip(files);return new Blob([z],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});}
+const xWhen=iso=>{if(!iso)return "";const d=new Date(iso);return isNaN(d)?"":d.toLocaleString("en-CA",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).replace(",","");};
+const xDays=iso=>{if(!iso)return "";return Math.floor((parse(realDay())-parse(ymd(new Date(iso))))/864e5);};
+const xQ=id=>{for(const l of ALL){const q=l.qs&&l.qs[id];if(q)return String(q.q||"").replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim();}return "";};
+async function dataBook(J){const t=realDay(),due=L.filter(l=>!l.bonus&&l.date<=t),rows=J.filter(x=>!x.s.you).slice().sort((a,b)=>a.s.cls.localeCompare(b.s.cls)||a.s.name.localeCompare(b.s.name));
+  const recs=x=>x.s.members||[x.s],saved=x=>recs(x).map(m=>m.saved||"").sort().pop()||"";
+  /* daily logs from the server (minutes and questions per calendar date), one read per record */
+  const logs={};if(window.KLFB&&KLFB.ready&&KLFB.logs)await Promise.all(rows.flatMap(x=>recs(x).filter(m=>!m.demo).map(async m=>{logs[m.sid]=await KLFB.logs(m.sid);})));
+  const lastSaveAny=rows.map(saved).sort().pop()||"";
+  /* 1. who to check on */
+  const status=x=>{const s=x.s,j=x.j,sv=saved(x),g=sv?xDays(sv):s.last?xDays(s.last+"T12:00"):null,cur=due.find(l=>s.days[l.day]&&!s.days[l.day].done);
+    if(!s.last&&!sv)return [1,"Never opened (no record has reached the server)"];
+    if(g!=null&&g>=2)return [2,`${sv?"Nothing saved":"Not opened"} for ${g} days`+(cur?` (stopped part-way through Day ${cur.day})`:"")];
+    if(j.behind>=2)return [3,`Active, but ${j.behind} lessons behind`];
+    if(g===1)return [4,"Last saved yesterday"];
+    return [5,j.behind?"Active, 1 lesson behind":"Active and up to date"];};
+  const chk=[["Concern (1 = most)","What it looks like","Student","Class","Last saved to server","Days since last save","Last opened (device date)","Lessons done","Lessons open so far","Behind by","In progress","Devices / records","Total app visits"]];
+  rows.map(x=>({x,st:status(x)})).sort((a,b)=>a.st[0]-b.st[0]||a.x.s.name.localeCompare(b.x.s.name)).forEach(({x,st})=>{const s=x.s,j=x.j,sv=saved(x),cur=due.find(l=>s.days[l.day]&&!s.days[l.day].done),d=cur&&s.days[cur.day];
+    chk.push([st[0],st[1],s.name,s.cls,xWhen(sv),sv?xDays(sv):"",s.last||"",j.doneN,j.due.length,j.behind,cur?`Day ${cur.day}, step ${(d.step||0)+1}${d.nsteps?" of "+d.nsteps:""}`:"",recs(x).length,recs(x).reduce((a,m)=>a+(m.sessions||0),0)||""]);});
+  chk.push([]);chk.push(["","Most recent save from any student: "+(xWhen(lastSaveAny)||"none")+". If this is recent, the server is working; a quiet student is then quiet on their own device (not studying, no internet, or a cleared browser that started a new record)."]);
+  /* 2. one row per student */
+  const stu=[["Student","Class","Lessons done","Lessons open so far","Behind by","Points","Points possible","Score %","Minutes (all lessons)","Questions answered (first tries)","Right first try","Wrong first try","Still to get right","Missed then got right","Streak","Last opened","Last saved to server","Replies to notes","Needs help reply"]];
+  rows.forEach(x=>{const s=x.s,j=x.j,pts=Object.values(s.days).reduce((a,d)=>a+(d.pts||0),0),max=Object.values(s.days).reduce((a,d)=>a+(d.max||0),0),first={};
+    recs(x).forEach(m=>Object.entries(((m.st||{}).ans)||{}).forEach(([id,a])=>{if(isWarm(id))return;if(!first[id]||(a.at||1e15)<(first[id].at||1e15))first[id]=a;}));
+    const fa=Object.values(first),reps=Object.values(s.replies||{});
+    stu.push([s.name,s.cls,j.doneN,j.due.length,j.behind,pts,max,max?Math.round(pts/max*100):"",Math.round(j.time/60),fa.length||(s.right||0)+(s.wrong||0),fa.length?fa.filter(a=>a.ok).length:(s.right||0),fa.length?fa.filter(a=>a.ok===false).length:(s.wrong||0),(s.missed||[]).length,s.cleared||0,s.streak||0,s.last||"",xWhen(saved(x)),reps.length,reps.some(r=>r.kind==="help")?"YES":""]);});
+  /* 3. one row per student per lesson */
+  const les=[["Student","Class","Day","Lesson","Lesson date","Status","Finished on","Finished on time?","Points","Points possible","Score %","Minutes","Step reached","Steps in lesson","Still to do"]];
+  rows.forEach(x=>{const s=x.s;L.concat(window.BONUS?[window.BONUS]:[]).filter(l=>l.date<=t||s.days[l.day]).forEach(l=>{const d=s.days[l.day];
+    les.push([s.name,s.cls,l.day,l.title,l.bonus?"bonus":l.date,d&&d.done?"Done":d?"Started":"Not started",d&&d.done||"",d&&d.done&&!l.bonus?(d.done<=l.date?"Yes":"No, caught up later"):"",d?d.pts:"",d&&d.max?d.max:"",d&&d.max?Math.round(d.pts/d.max*100):"",d?Math.round((d.time||0)/60):"",d&&!d.done?(d.step||0)+1:"",d&&d.nsteps||"",d&&d.left&&d.left.length?d.left.join("; "):""]);});});
+  /* 4. activity per calendar date (from the server's daily logs) */
+  const act=[["Student","Class","Date","Minutes studied","Questions attempted","Questions right"]];
+  rows.forEach(x=>{const by={};recs(x).forEach(m=>(logs[m.sid]||[]).forEach(g=>{const o=by[g.date]=by[g.date]||{m:0,q:0,c:0};o.m+=g.minutesStudied||0;o.q+=g.questionsAttempted||0;o.c+=g.questionsCorrect||0;}));
+    Object.keys(by).sort().forEach(dt=>act.push([x.s.name,x.s.cls,dt,by[dt].m,by[dt].q,by[dt].c]));});
+  if(act.length===1)act.push(["(no daily logs: offline preview, or nothing saved yet)"]);
+  /* 5. every answer */
+  const ans=[["Student","Class","Day","Question id","Kind","Right?","Points","Answered at","Question"]];
+  rows.forEach(x=>recs(x).forEach(m=>Object.entries(((m.st||{}).ans)||{}).sort((a,b)=>(a[1].at||0)-(b[1].at||0)).forEach(([id,a])=>{const base=id.replace(/^r\d+\|/,"").replace(/^rc-/,"");
+    ans.push([x.s.name,x.s.cls,a.day??"",id,/^r\d+\|/.test(id)?"Second chance (warm-up)":/^rc-/.test(id)?"Recall warm-up":a.right!=null?"Prediction":"Lesson question",a.ok===true?"Right":a.ok===false?"Wrong":"",a.pts||0,a.at?xWhen(new Date(a.at).toISOString()):"",xQ(base)]);})));
+  if(ans.length===1)ans.push(["(no answers yet: offline preview uses sample students with no answer detail)"]);
+  /* 6. still to get right */
+  const mis=[["Student","Class","Day","Question id","Question"]];rows.forEach(x=>(x.s.missed||[]).forEach(m=>mis.push([x.s.name,x.s.cls,m.day,m.id,xQ(m.id)||m.q])));
+  /* 7. raw records (one per device sign-in) */
+  const raw=[["Student (as typed)","Class","Shown under","Record id","Last saved to server","App visits","Last opened (device date)","Lessons done on this record"]];
+  rows.forEach(x=>recs(x).forEach(m=>raw.push([m.name,m.cls,x.s.name,m.sid,xWhen(m.saved),m.sessions||"",m.last||"",Object.values(m.days||{}).filter(d=>d.done).length])));
+  return xBook([{name:"Who to check on",rows:chk,widths:[10,48,22,9,18,10,14,9,9,9,18,10,10]},{name:"Students",rows:stu,widths:[22,9,9,9,9,9,9,9,10,12,10,10,10,10,8,13,18,9,9]},{name:"Lessons",rows:les,widths:[22,9,6,34,11,11,12,18,8,8,8,8,8,8,40]},{name:"Daily activity",rows:act,widths:[22,9,12,10,12,12]},{name:"Every answer",rows:ans,widths:[22,9,6,14,22,8,7,17,80]},{name:"Still to get right",rows:mis,widths:[22,9,6,14,80]},{name:"Records",rows:raw,widths:[22,9,22,30,18,9,14,10]}]);}
+/* ---------- weekend summary pack (Andrew, 18 Dec): one zip with a "my week" hype card per student, ready-to-paste messages, and a detailed teacher report ---------- */
+const TEASE={6:"Why does Grandma's doctor tell her to cut the salt? Osmosis has the answer.",7:"Follow Kevin's lunch from the first bite all the way into his blood.",8:"How does a dasheen leaf make food out of air, water and light?",9:"Who eats who in Grandma's garden, and where does all that energy go?",10:"Meet the tiny helpers that make digestion fast.",11:"What happens to the helpers when it gets too hot, too sour or too crowded?"};
+function weekOf(t){const ls=L.filter(l=>!l.bonus),due=ls.filter(l=>l.date<=t),wk=(due[due.length-1]||ls[0]).week,days=ls.filter(l=>l.week===wk),next=ls.find(l=>l.date>t);
+  return {label:wk,num:(String(wk).match(/\d+/)||["1"])[0],days,next};}
+const canTxt=c=>String(c).replace(/^I can\s+/i,"").replace(/\.$/,"");
+function weekFacts(s,j,W){const t=realDay(),first=s.name.split(" ")[0]||"there",dn=l=>!!(s.days[l.day]&&s.days[l.day].done);
+  const wDue=W.days.filter(l=>l.date<=t),wDone=wDue.filter(dn),secs=W.days.reduce((a,l)=>a+((s.days[l.day]||{}).time||0),0),mins=Math.round(secs/60);
+  /* questions answered this week: every question tried at least once, across all of the student's records (warm-ups not counted) */
+  const ids=new Set(),wset=new Set(W.days.map(l=>l.day));(s.members||[s]).forEach(m=>Object.entries(((m.st||{}).ans)||{}).forEach(([id,a])=>{if(!isWarm(id)&&wset.has(a.day))ids.add(id);}));
+  const answered=ids.size||((s.members||[s]).some(m=>m.st)?0:(s.right||0)+(s.wrong||0));
+  const cans=wDone.map(l=>(l.can||[])[0]).filter(Boolean).map(canTxt).slice(-3);
+  const open=j.due.filter(l=>!dn(l));
+  const badge=!s.last?"Kevin is waiting for you":wDue.length&&wDone.length===wDue.length?"Full-week finisher":wDone.length>=3?"Steady climber":wDone.length>=1?"Off the mark":"Warming up";
+  return {t,first,wDue,wDone,mins,answered,cans,open,badge,streak:s.streak||0,started:!!s.last&&Object.keys(s.days).length>0};}
+function weekStudentMsg(s,j,W){const f=weekFacts(s,j,W),nx=W.next;
+  const head=!f.started?`Hi ${f.first}! 🌿 Kevin's Lunch is still waiting for you, and it is not too late to jump in.`
+    :f.wDone.length===f.wDue.length?`Hi ${f.first}! 🎉 You finished every lesson this week. That is a full week of HSB done before Christmas!`
+    :`Hi ${f.first}! 🌿 Here is your week in Kevin's Lunch. You did ${f.wDone.length} lesson${f.wDone.length===1?"":"s"}, and every one counts.`;
+  const body=[];if(f.started){if(f.mins)body.push(`⏱ ${f.mins} minutes of study`);if(f.answered)body.push(`✍ ${f.answered} questions answered`);if(f.streak>=2)body.push(`🔥 ${f.streak}-day streak`);}
+  const cans=f.cans.length?`\n\nThis week you learned to:\n${f.cans.map(c=>"✔ "+c).join("\n")}`:"";
+  const rest=f.open.length?`\n\nThe weekend is yours: Saturday is off. If you have 20 minutes on Sunday, Day ${f.open[0].day} is waiting for you. If not, Monday is fine.`:`\n\nThe weekend is yours: rest up. Saturday is off.`;
+  const tz=nx?`\n\nComing up next: Day ${nx.day}, "${nx.title}". ${TEASE[nx.day]||""}`:"";
+  return `${head}${body.length?"\n\n"+body.join("\n"):""}${cans}${rest}${tz}\n\n${SITE}\nMr. Legall`;}
+function weekParentMsg(s,j,W){const f=weekFacts(s,j,W),nx=W.next;
+  const st=!f.started?`${f.first} has not opened Kevin's Lunch yet. Next week is a good time to start, about 40 minutes a day, one lesson at a time.`
+    :f.wDone.length===f.wDue.length?`${f.first} finished all ${f.wDue.length} lessons this week${f.mins?`, with about ${f.mins} minutes of study`:""}. That is a real achievement, and a word of praise at home would mean a lot.`
+    :`${f.first} finished ${f.wDone.length} of this week's ${f.wDue.length} lessons${f.mins?`, with about ${f.mins} minutes of study`:""}. Every lesson counts, and ${f.first} can catch up one lesson at a time.`;
+  const talk=f.cans.length?`\n\nA good thing to ask ${f.first} this weekend: "Show me that you can ${f.cans[f.cans.length-1]}." Explaining it out loud helps it stick.`:"";
+  return `Good day. Here is ${f.first}'s week in Kevin's Lunch, the Human and Social Biology study route for the Christmas break.\n\n${st}${talk}\n\nThere is no lesson on Saturday, and the route continues on Monday${nx?` with Day ${nx.day}, "${nx.title}"`:""}.\n\nThank you for your support. 🌿\nMr. Legall`;}
+async function drawWeekCard(s,j,W){
+  try{await document.fonts.load('800 40px "Baloo 2"');}catch(e){}
+  const f=weekFacts(s,j,W),Wd=1080,H=1440,P=48,HF='"Baloo 2","Trebuchet MS",system-ui,sans-serif',BF='"Trebuchet MS",system-ui,"Segoe UI",sans-serif';
+  const cv=document.createElement("canvas");cv.width=Wd;cv.height=H;const c=cv.getContext("2d");c.fillStyle="#fffdf7";c.fillRect(0,0,Wd,H);
+  /* header */
+  c.fillStyle="#1f8a4c";c.fillRect(0,0,Wd,300);c.fillStyle="#7fd39a";c.beginPath();c.ellipse(Wd-80,70,140,70,-.6,0,7);c.fill();c.fillStyle="#2fa862";c.beginPath();c.ellipse(Wd-20,230,110,52,.5,0,7);c.fill();
+  c.fillStyle="#f2c261";c.beginPath();c.arc(Wd-150,150,10,0,7);c.arc(Wd-210,95,6,0,7);c.arc(Wd-110,240,7,0,7);c.fill();
+  c.fillStyle="#d9f6e3";c.font=`700 26px ${BF}`;c.fillText(("KEVIN'S LUNCH  ·  WEEK "+W.num+" RECAP").toUpperCase(),P,66);
+  c.fillStyle="#fff";c.font=`800 ${f.first.length>9?72:86}px ${HF}`;c.fillText((f.started?"Nice work, ":"Hey ")+f.first+"!",P,160);
+  c.font=`800 30px ${BF}`;const bw=c.measureText("★  "+f.badge).width+48;c.fillStyle="#f2c261";rrect(c,P,198,bw,60,30);c.fill();c.fillStyle="#5a3b00";c.fillText("★  "+f.badge,P+24,239);
+  let y=340;
+  if(f.started){
+    /* four big numbers */
+    const tiles=[[`${f.wDone.length}/${f.wDue.length}`,"lessons this week","#e3f6ea","#17703c"],[String(f.mins),"minutes studied","#fff3d6","#a85d00"],[String(f.answered||"–"),"questions answered","#e8f0ff","#2a4fa3"],f.streak>=2?[String(f.streak),"day streak","#fde8e4","#b23b22"]:[`${j.doneN}/${L.filter(l=>!l.bonus).length}`,"lessons on the route","#fde8e4","#b23b22"]];
+    const tw=(Wd-2*P-20)/2,th=136;tiles.forEach(([n,lab,bg,fg],i)=>{const x=P+(i%2)*(tw+20),yy=y+Math.floor(i/2)*(th+20);c.fillStyle=bg;rrect(c,x,yy,tw,th,24);c.fill();c.fillStyle=fg;c.font=`800 68px ${HF}`;c.fillText(n,x+28,yy+78);c.font=`700 26px ${BF}`;c.fillText(lab,x+30,yy+116);});
+    y+=2*th+20+46;
+  }else{c.fillStyle="#1f2a37";c.font=`700 34px ${BF}`;wrapText(c,"Kevin's Lunch is ready and waiting. Day 1 takes about 40 minutes, and you can start any day.",Wd-2*P,3).forEach((ln,k)=>c.fillText(ln,P,y+30+k*46));y+=190;}
+  /* the week as five dots */
+  c.fillStyle="#6b7380";c.font=`700 24px ${BF}`;c.fillText("YOUR WEEK",P,y);y+=20;
+  const n=W.days.length,gw=(Wd-2*P)/Math.max(n,1);W.days.forEach((l,i)=>{const cx=P+gw*i+gw/2,cy=y+52,d=s.days[l.day],done=d&&d.done,due=l.date<=f.t;
+    c.fillStyle=done?"#1f8a4c":due?"#fff3d6":"#f1f3f5";c.beginPath();c.arc(cx,cy,42,0,7);c.fill();c.strokeStyle=done?"#1f8a4c":due?"#f2c261":"#dde1e5";c.lineWidth=4;c.stroke();
+    if(done){c.strokeStyle="#fff";c.lineWidth=8;c.lineCap="round";c.lineJoin="round";c.beginPath();c.moveTo(cx-17,cy);c.lineTo(cx-4,cy+13);c.lineTo(cx+18,cy-12);c.stroke();}
+    else{c.fillStyle=due?"#a85d00":"#9aa1ab";c.font=`800 30px ${HF}`;c.textAlign="center";c.fillText(String(l.day),cx,cy+11);c.textAlign="left";}
+    c.fillStyle="#4b5563";c.font=`700 22px ${BF}`;c.textAlign="center";c.fillText(DN[dowOf(l.date)]+" · Day "+l.day,cx,cy+80);c.textAlign="left";});
+  y+=190;
+  /* what they can do now */
+  if(f.cans.length){c.fillStyle="#6b7380";c.font=`700 24px ${BF}`;c.fillText("THIS WEEK YOU LEARNED TO…",P,y);y+=14;
+    c.font=`600 28px ${BF}`;f.cans.forEach(cn=>{const ls=wrapText(c,cn.charAt(0).toUpperCase()+cn.slice(1),Wd-2*P-60,2);c.fillStyle="#1f8a4c";c.font=`800 30px ${BF}`;c.fillText("✓",P,y+38);c.fillStyle="#1f2a37";c.font=`600 28px ${BF}`;ls.forEach((ln,k)=>c.fillText(ln,P+46,y+38+k*36));y+=ls.length*36+12;});y+=14;}
+  /* coming next */
+  const nx=W.next,boxH=Math.min(250,H-y-90);if(nx&&boxH>150){c.fillStyle="#e9f7ef";rrect(c,P,y,Wd-2*P,boxH,24);c.fill();c.fillStyle="#17703c";c.font=`800 24px ${BF}`;c.fillText(("NEXT UP · "+DN[dowOf(nx.date)]+" "+dm(nx.date)).toUpperCase(),P+30,y+46);
+    c.font=`800 40px ${HF}`;c.fillStyle="#1f2a37";c.fillText("Day "+nx.day+": "+nx.title,P+30,y+98,Wd-2*P-60);c.font=`600 26px ${BF}`;c.fillStyle="#374151";wrapText(c,TEASE[nx.day]||nx.topic||"",Wd-2*P-60,Math.max(1,Math.floor((boxH-120)/34))).forEach((ln,k)=>c.fillText(ln,P+30,y+140+k*34));}
+  c.fillStyle="#6b7380";c.font=`600 24px ${BF}`;c.fillText("Saturday is off. Rest up!  ·  Mr. Legall",P,H-40);c.textAlign="right";c.fillText(SITE.replace("https://","").replace(/\/$/,""),Wd-P,H-40);c.textAlign="left";
+  return new Promise(r=>cv.toBlob(r,"image/png"));}
+/* the teacher's own detailed report: one HTML file that opens on any device and prints cleanly. It has scores, so it is for Mr. Legall only. */
+function weekReport(rows,W){const t=realDay(),e=esc,dn=(s,l)=>s.days[l.day]&&s.days[l.day].done;
+  const st=rows.map(x=>({...x,f:weekFacts(x.s,x.j,W)}));
+  const miss={};st.forEach(({s})=>(s.missed||[]).forEach(m=>{const k=m.id;(miss[k]=miss[k]||{m,n:0,who:[]}).n++;miss[k].who.push(s.name.split(" ")[0]);}));
+  const hard=Object.values(miss).sort((a,b)=>b.n-a.n||a.m.day-b.m.day).slice(0,10);
+  const full=st.filter(x=>x.f.wDue.length&&x.f.wDone.length===x.f.wDue.length).length,never=st.filter(x=>!x.s.last).length,tm=st.reduce((a,x)=>a+x.f.mins,0),tq=st.reduce((a,x)=>a+x.f.answered,0);
+  const stat=(n,l)=>`<div class="st"><b>${n}</b><span>${l}</span></div>`;
+  const stu=({s,j,f})=>`<section class="stu"><h2>${e(s.name)} <small>${e(s.cls)}</small> <span class="badge">${e(f.badge)}</span></h2>
+   <p class="meta">This week: ${f.wDone.length} of ${f.wDue.length} lessons · ${f.mins} min · ${f.answered} questions answered · Overall: ${j.doneN} of ${j.due.length} lessons · score ${j.doneN?j.pc+"%":"–"} · streak ${s.streak||0} · last seen ${s.last?short(s.last):"never"}${(s.members||[]).length>1?" · "+s.members.length+" records grouped":""}</p>
+   ${j.flags.length?`<p>${j.flags.map(([x,c])=>`<span class="flag ${c}">${e(x)}</span>`).join(" ")}</p>`:""}
+   <table><tr><th>Lesson</th><th>Status</th><th>Points</th><th>Time</th></tr>${j.due.map(l=>{const d=s.days[l.day];return `<tr><td>Day ${l.day}: ${e(l.title)}</td><td>${d&&d.done?"Done "+short(d.done)+(d.done>l.date?" (caught up)":""):d?"Started, step "+((d.step||0)+1)+(d.nsteps?" of "+d.nsteps:"")+(d.left&&d.left.length?`<br><small>Left: ${d.left.map(e).join("; ")}</small>`:""):"Not started"}</td><td>${d?d.pts+(d.max?" / "+d.max+" ("+Math.round(d.pts/d.max*100)+"%)":""):"–"}</td><td>${d?fmtT(d.time):"–"}</td></tr>`;}).join("")}</table>
+   ${s.missed&&s.missed.length?`<h3>Still to get right (${s.missed.length})</h3><ul>${s.missed.map(m=>`<li>Day ${m.day}: ${e(m.q)}…</li>`).join("")}</ul>`:`<p class="ok">Nothing left to get right.</p>`}
+   ${s.cleared?`<p>Went back and got ${s.cleared} missed question${s.cleared>1?"s":""} right.</p>`:""}
+   ${Object.keys(s.replies||{}).length?`<h3>Replies to your notes</h3><ul>${Object.values(s.replies).map(r=>`<li><b>${e(REPLY[r.kind]||r.kind)}</b>${r.text?` “${e(r.text)}”`:""} <small>${short(r.at.slice(0,10))}</small></li>`).join("")}</ul>`:""}
+   ${f.cans.length?`<p><b>Ask in class:</b> “Show me that you can ${e(f.cans[f.cans.length-1])}.”</p>`:""}</section>`;
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kevin's Lunch · ${e(W.label)} · teacher summary</title><style>
+body{font:16px/1.45 "Trebuchet MS",system-ui,sans-serif;color:#1f2a37;margin:0;background:#fffdf7}main{max-width:900px;margin:0 auto;padding:20px}
+header{background:#1f8a4c;color:#fff;padding:22px 20px}header h1{margin:4px 0 0;font-size:30px}header p{margin:0;opacity:.85;font-weight:700;letter-spacing:.04em;font-size:13px}
+.sts{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}.st{flex:1 1 140px;background:#e9f7ef;border-radius:14px;padding:12px}.st b{display:block;font-size:28px;color:#17703c}.st span{font-size:14px;color:#4b5563}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:14px}td,th{border:1px solid #dde1e5;padding:6px 8px;text-align:left;vertical-align:top}th{background:#f1f3f5}
+.stu{border:2px solid #dde1e5;border-radius:16px;padding:14px 16px;margin:18px 0;break-inside:avoid}.stu h2{margin:0;font-size:22px}.stu h2 small{color:#6b7380;font-size:15px}.stu h3{font-size:16px;margin:12px 0 4px}.meta{color:#4b5563;font-size:14px;margin:4px 0}
+.badge{font-size:13px;background:#f2c261;color:#5a3b00;border-radius:12px;padding:2px 10px;vertical-align:middle}.flag{font-size:12px;border-radius:10px;padding:2px 8px;font-weight:700}.flag.bad{background:#fde2dd;color:#a3271a}.flag.mid{background:#fff3d6;color:#8a4b00}.flag.good{background:#e3f6ea;color:#17703c}.ok{color:#17703c}
+.note{color:#6b7380;font-size:14px}@media print{header{-webkit-print-color-adjust:exact;print-color-adjust:exact}.stu{page-break-inside:avoid}}</style></head><body>
+<header><p>KEVIN'S LUNCH · TEACHER SUMMARY · FOR MR. LEGALL ONLY</p><h1>${e(W.label)}</h1><p style="margin-top:6px">Made ${nice(t)}</p></header><main>
+<p class="note">This report has scores and missed questions, so keep it to yourself. The cards and messages in the zip show effort only.</p>
+<div class="sts">${stat(st.length,"students")}${stat(full,"finished every lesson this week")}${stat(tm,"minutes studied this week, all together")}${stat(tq,"questions answered this week")}${stat(never,"have not opened it yet")}</div>
+<h2>The class at a glance</h2><table><tr><th>Student</th><th>Class</th><th>This week</th><th>Overall</th><th>Score</th><th>Minutes (week)</th><th>Streak</th><th>Last seen</th></tr>
+${st.map(({s,j,f})=>`<tr><td>${e(s.name)}</td><td>${e(s.cls)}</td><td>${f.wDone.length} / ${f.wDue.length}</td><td>${j.doneN} / ${j.due.length}</td><td>${j.doneN?j.pc+"%":"–"}</td><td>${f.mins}</td><td>${s.streak||0}</td><td>${s.last?short(s.last):"never"}</td></tr>`).join("")}</table>
+${hard.length?`<h2>Questions most students still have to get right</h2><p class="note">Worth a few minutes in class on Monday.</p><table><tr><th>Day</th><th>Question</th><th>Students</th></tr>${hard.map(h=>`<tr><td>${h.m.day}</td><td>${e(h.m.q)}…</td><td>${h.n}: ${h.who.map(e).join(", ")}</td></tr>`).join("")}</table>`:""}
+<h2>Each student</h2>${st.map(stu).join("")}</main></body></html>`;}
+function weekRows(){const J=classView.J||[],live=!!(window.KLFB&&KLFB.ready&&J.some(x=>!x.s.demo&&!x.s.you));return J.filter(x=>!x.s.you&&(live?!x.s.demo:true)).slice().sort((a,b)=>a.s.cls.localeCompare(b.s.cls)||a.s.name.localeCompare(b.s.name));}
+function weekPanel(){const W=weekOf(realDay()),rows=weekRows();
+  return `<details class="card" id="weekbox" style="margin-top:16px"><summary style="cursor:pointer;font-weight:800;font-size:19px">Weekend summary · ${esc(W.label.split(" · ")[0])} <small style="font-weight:600;color:var(--soft)">(${rows.length} student${rows.length===1?"":"s"})</small></summary>
+  <p class="note">One download for the weekend. The zip has:</p><ul class="note"><li><b>A "my week" card for every student</b> (a picture for WhatsApp): lessons this week, minutes, questions answered, streak, three things they learned, and a teaser for ${W.next?"Day "+W.next.day:"the next lesson"}. Effort only: no scores, no wrong answers.</li><li><b>Messages.txt</b>: a hype message for each student and one for their parents, ready to paste under the card.</li><li><b>Teacher summary.html</b>: your detailed report for everyone (scores, time, every lesson, missed questions, the questions most of the class still has to get right). It opens in any browser and prints well. For you only.</li></ul>
+  ${rows.some(x=>x.s.demo)?'<p class="note"><b>Offline preview:</b> these are sample students. With Firebase connected, it uses your real class.</p>':""}
+  <p><button type="button" class="btn gold" id="wkAll">Download the weekend summary (one zip file)</button></p>
+  <p><button type="button" class="btn ghost" id="wkRep">Download only my teacher summary</button></p>
+  <div id="wkOne">${rows.map(({s})=>`<div class="btnrow" style="margin:6px 0;align-items:center" data-wsid="${esc(s.sid)}"><span style="flex:1 1 100%"><b>${esc(s.name)}</b> <small class="note">${esc(s.cls)}</small></span><button type="button" class="btn ghost wkc">Card</button><button type="button" class="btn ghost wkm">Copy message</button><button type="button" class="btn ghost wkp">Copy parents' message</button></div>`).join("")}</div></details>`;}
+function bindWeekPanel(){const box=$("weekbox");if(!box)return;const W=weekOf(realDay()),rows=()=>weekRows(),stamp=realDay();
+  const copy=async(t,what)=>{try{await navigator.clipboard.writeText(t);toast("Copied "+what+". Paste it under the card in WhatsApp.");}catch(e){prompt("Copy this:",t);}};
+  $("wkRep").onclick=()=>{const r=rows();if(!r.length)return toast("No students yet.");saveBlob(new Blob([weekReport(r,W)],{type:"text/html"}),`Kevins Lunch teacher summary ${stamp}.html`);};
+  box.querySelectorAll("[data-wsid]").forEach(el=>{const x=rows().find(x=>x.s.sid===el.dataset.wsid);if(!x)return;
+    el.querySelector(".wkc").onclick=async()=>saveBlob(await drawWeekCard(x.s,x.j,W),"My week - "+cardFile(x.s).replace(/^Kevins Lunch calendar - /,"")+".png");
+    el.querySelector(".wkm").onclick=()=>copy(weekStudentMsg(x.s,x.j,W),"the message for "+x.s.name.split(" ")[0]);
+    el.querySelector(".wkp").onclick=()=>copy(weekParentMsg(x.s,x.j,W),"the parents' message");});
+  $("wkAll").onclick=async()=>{const b=$("wkAll"),r=rows();if(!r.length)return toast("No students yet.");b.disabled=true;b.textContent="Making "+r.length+" cards…";
+    try{const files=[{name:"Teacher summary (for you only).html",blob:new Blob([weekReport(r,W)],{type:"text/html"})}];let txt="";
+      for(const x of r){let nm="Cards/"+cardFile(x.s).replace(/^Kevins Lunch calendar - /,""),k=1;const base=nm;while(files.some(f=>f.name===nm+".png"))nm=base+" "+(++k);
+        files.push({name:nm+".png",blob:await drawWeekCard(x.s,x.j,W)});
+        txt+=`=== ${x.s.name} (${x.s.cls}) ===\n\n--- Message for ${x.s.name.split(" ")[0]} ---\n${weekStudentMsg(x.s,x.j,W)}\n\n--- Message for the parents ---\n${weekParentMsg(x.s,x.j,W)}\n\n\n`;}
+      files.push({name:"Messages.txt",blob:new Blob(["\ufeff"+txt],{type:"text/plain"})});saveBlob(await makeZip(files),`Kevins Lunch weekend summary ${stamp}.zip`);toast("Downloaded the summary for "+r.length+" student"+(r.length>1?"s":"")+".");}
+    catch(e){console.warn(e);toast("Something went wrong making the summary. Try again.");}
+    b.disabled=false;b.textContent="Download the weekend summary (one zip file)";};}
 /* the inbox: replies from students you have not looked at yet, "I need help" first */
 const inboxHTML=J=>{const it=J.flatMap(x=>unseenReplies(x.s).map(([k,r])=>({x,k,r}))).sort((a,b)=>((b.r.kind==="help")-(a.r.kind==="help"))||(a.r.at<b.r.at?1:-1));
   return `<h2 style="margin:0 0 8px;font-size:22px">Inbox ${it.length?`<span class="rbadge${it.some(i=>i.r.kind==="help")?" help":""}">${it.length} new</span>`:""}</h2>`+(it.length?`<ul class="inb">${it.map(i=>`<li data-sid="${esc(i.x.s.sid)}" tabindex="0"><b>${esc(i.x.s.name)}</b> <small>${esc(i.x.s.cls)} · ${short(i.r.at.slice(0,10))}</small><br><span class="flag ${i.r.kind==="help"?"bad":"good"}">${esc(REPLY[i.r.kind]||i.r.kind)}</span>${i.r.text?` “${esc(i.r.text)}”`:""}${i.r.note?`<br><small>In reply to: “${esc(i.r.note)}”</small>`:""}</li>`).join("")}</ul>`:`<p class="note" style="margin:0">No new replies.</p>`);};
@@ -1187,6 +1407,7 @@ const KLFB = window.KLFB = {
   flush() { clearTimeout(timer); return push(); },
   students, sendNote, notesFor, markRead, deleteNote, reply, replySeen, setGroup, linkGoogle, googleSignIn, signOut,
   findName, saveName, claim, backfillNames,
+  async logs(sid) { try { const q = await F.getDocs(F.collection(db, "students", sid, "dailyLogs")); return q.docs.map(d => ({ date: d.id, ...d.data() })); } catch (e) { console.warn(e); return []; } },
   async removeStudent(sid) { try { await F.deleteDoc(F.doc(db, "students", sid)); } catch (e) { console.warn(e); } }
 };
 
@@ -1351,7 +1572,8 @@ async function students() {
       const x = d.data(), s = x.summary || {};
       let st = null; try { st = x.state ? JSON.parse(x.state) : null; } catch (e) {}
       return { days: {}, missed: [], streak: 0, last: "", cleared: 0, reports: 0, ...s, sid: d.id, name: x.displayName || "(no name)", cls: x.classGroup || "", you: d.id === user.uid,
-        groupId: x.groupId || "", replies: x.replies || {}, replySeen: x.replySeen || {}, st };
+        groupId: x.groupId || "", replies: x.replies || {}, replySeen: x.replySeen || {}, st,
+        saved: x.updatedAt && x.updatedAt.toDate ? x.updatedAt.toDate().toISOString() : "", sessions: x.totalSessions || 0 };
     });
     return { list, live: true };
   } catch (e) {
