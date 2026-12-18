@@ -833,7 +833,7 @@ function summary(){const days={};ALL.forEach(l=>{const p=ptsRaw(l.day),st=(S.ste
 const KL_DEMO=()=>{const t=today(),opened=L.filter(l=>l.date<=t&&!l.bonus),mk=(name,cls,doneN,acc,last,streak,missedDays)=>{const days={};opened.slice(0,doneN).forEach((l,i)=>{const m=maxDay(l.day)||240;days[l.day]={done:l.date,pts:Math.round(m*acc),max:m,time:540+((i*137)%420),step:9,nsteps:10};});
     const nx=opened[doneN];if(last&&nx&&doneN<opened.length)days[nx.day]={done:"",pts:60,max:maxDay(nx.day)||240,time:300,step:4,nsteps:10};
     const missed=missedDays.map(d=>{const l=ALL.find(x=>x.day===d);const id=l&&Object.keys(l.qs||{})[2];return id?{day:d,id,q:String(l.qs[id].q||"").replace(/<[^>]+>/g,"").slice(0,110)}:null;}).filter(Boolean);
-    return {sid:"demo-"+name.split(" ")[0].toLowerCase(),name,cls,last,streak,days,missed,wrong:missed.length*2,right:doneN*14,cleared:doneN>1?2:0,reports:0,demo:true};};
+    return {sid:"demo-"+name.toLowerCase().replace(/\W+/g,"-"),name,cls,last,streak,days,missed,wrong:missed.length*2,right:doneN*14,cleared:doneN>1?2:0,reports:0,demo:true};};
   const n=opened.length,back=d=>ymd(new Date(parse(t).getTime()-d*864e5));
   return [mk("Sample Student A","4Ania",n,.86,t,n,[]),mk("Sample Student B","4Ania",Math.max(0,n-1),.71,back(1),0,[2]),mk("Sample Student C","4Ania",Math.max(0,n-3),.55,back(4),0,[1,3]),mk("Sample Student D","4Ania",0,0,"",0,[]),mk("Sample Student E","4Ania",n,.64,t,n,[3])];};
 const NOTEKEY="kl.notes";
@@ -930,9 +930,9 @@ async function classView(){cur=null;refreshBar();$("app").innerHTML=`<div class=
   <div class="card" id="inbox" style="margin-bottom:14px"></div>
   <div style="overflow-x:auto"><table class="tbl dash"><tr>${SORTS.map(([k,lab])=>`<th><button class="sorth${srt.k===k?" on":""}" data-sort="${k}" title="Sort by ${lab.toLowerCase()}">${lab}${srt.k===k?(srt.rev?" ▲":" ▼"):""}</button></th>`).join("")}<th></th></tr>${J.sort(sorter(srt)).map(row).join("")}</table></div>
   <p class="note" style="margin-top:6px">Sorted by ${SORTS.find(x=>x[0]===srt.k)[2]}${srt.rev?" (reversed)":""}. Tap a column heading to sort by it, and tap it again to reverse. Tap "Notes for you" to put "I need help" replies back at the top.</p>
-  ${nHid?`<p class="note"><button class="linkish" id="hidT">${classView.showHid?"Hide the "+nHid+" hidden student"+(nHid>1?"s":"")+" again":"Show "+nHid+" hidden student"+(nHid>1?"s":"")}</button> (hidden on this device only, for test runs)</p>`:""}<p><button class="btn ghost" id="allRep">Copy every parent update (one message per student)</button></p>${cardsPanel(J)}<p class="note">Dots: <i class="dk y"></i> done · <i class="dk p"></i> started · <i class="dk n"></i> not started, one per lesson open so far. With "Notes for you", replies saying "I need help" come first, then other new replies, then students who need a nudge. Whatever the order, a red "Needs help" badge marks those students.</p>
+  ${nHid?`<p class="note"><button class="linkish" id="hidT">${classView.showHid?"Hide the "+nHid+" hidden student"+(nHid>1?"s":"")+" again":"Show "+nHid+" hidden student"+(nHid>1?"s":"")}</button> (hidden on this device only, for test runs)</p>`:""}<p><button class="btn ghost" id="allRep">Copy every parent update (one message per student)</button></p>${weekPanel()}${cardsPanel(J)}<p class="note">Dots: <i class="dk y"></i> done · <i class="dk p"></i> started · <i class="dk n"></i> not started, one per lesson open so far. With "Notes for you", replies saying "I need help" come first, then other new replies, then students who need a nudge. Whatever the order, a red "Needs help" badge marks those students.</p>
   <div id="sdetail"></div><p><a class="btn ghost" href="#">Back to the route</a></p></div>`;
-  bindInbox();bindCardsPanel();
+  bindInbox();bindCardsPanel();bindWeekPanel();
   if($("allRep"))$("allRep").onclick=async()=>{const t=J.filter(x=>!x.s.demo).map(x=>parentReport(x.s,x.j)).join("\n\n━━━━━━━━━━\n\n");if(!t)return toast("No real students to report on yet.");try{await navigator.clipboard.writeText(t);}catch(e){}toast("Copied "+J.filter(x=>!x.s.demo).length+" updates. Paste them one at a time.");};
   $("app").querySelectorAll("[data-sort]").forEach(b=>b.onclick=()=>{const k=b.dataset.sort,o=sortPref();try{localStorage.setItem("kl.sort",JSON.stringify({k,rev:o.k===k?!o.rev:false}));}catch(e){}classView();});
   const hb=$("hidT");if(hb)hb.onclick=()=>{classView.showHid=!classView.showHid;classView();};
@@ -1024,6 +1024,121 @@ function bindCardsPanel(){const box=$("cardsbox");if(!box)return;bindCards(box);
       files.push({name:"Messages.txt",blob:new Blob(["\ufeff"+txt],{type:"text/plain"})});saveBlob(await makeZip(files),"Kevins Lunch cards "+realDay()+".zip");toast("Downloaded "+rows.length+" card"+(rows.length>1?"s":"")+".");}
     catch(e){console.warn(e);toast("Something went wrong making the cards. Try fewer at a time.");}
     b.disabled=false;b.textContent="Download all ticked cards (one zip file)";};}
+/* ---------- weekend summary pack (Andrew, 18 Dec): one zip with a "my week" hype card per student, ready-to-paste messages, and a detailed teacher report ---------- */
+const TEASE={6:"Why does Grandma's doctor tell her to cut the salt? Osmosis has the answer.",7:"Follow Kevin's lunch from the first bite all the way into his blood.",8:"How does a dasheen leaf make food out of air, water and light?",9:"Who eats who in Grandma's garden, and where does all that energy go?",10:"Meet the tiny helpers that make digestion fast.",11:"What happens to the helpers when it gets too hot, too sour or too crowded?"};
+function weekOf(t){const ls=L.filter(l=>!l.bonus),due=ls.filter(l=>l.date<=t),wk=(due[due.length-1]||ls[0]).week,days=ls.filter(l=>l.week===wk),next=ls.find(l=>l.date>t);
+  return {label:wk,num:(String(wk).match(/\d+/)||["1"])[0],days,next};}
+const canTxt=c=>String(c).replace(/^I can\s+/i,"").replace(/\.$/,"");
+function weekFacts(s,j,W){const t=realDay(),first=s.name.split(" ")[0]||"there",dn=l=>!!(s.days[l.day]&&s.days[l.day].done);
+  const wDue=W.days.filter(l=>l.date<=t),wDone=wDue.filter(dn),secs=W.days.reduce((a,l)=>a+((s.days[l.day]||{}).time||0),0),mins=Math.round(secs/60);
+  /* questions answered this week: every question tried at least once, across all of the student's records (warm-ups not counted) */
+  const ids=new Set(),wset=new Set(W.days.map(l=>l.day));(s.members||[s]).forEach(m=>Object.entries(((m.st||{}).ans)||{}).forEach(([id,a])=>{if(!isWarm(id)&&wset.has(a.day))ids.add(id);}));
+  const answered=ids.size||((s.members||[s]).some(m=>m.st)?0:(s.right||0)+(s.wrong||0));
+  const cans=wDone.map(l=>(l.can||[])[0]).filter(Boolean).map(canTxt).slice(-3);
+  const open=j.due.filter(l=>!dn(l));
+  const badge=!s.last?"Kevin is waiting for you":wDue.length&&wDone.length===wDue.length?"Full-week finisher":wDone.length>=3?"Steady climber":wDone.length>=1?"Off the mark":"Warming up";
+  return {t,first,wDue,wDone,mins,answered,cans,open,badge,streak:s.streak||0,started:!!s.last&&Object.keys(s.days).length>0};}
+function weekStudentMsg(s,j,W){const f=weekFacts(s,j,W),nx=W.next;
+  const head=!f.started?`Hi ${f.first}! 🌿 Kevin's Lunch is still waiting for you, and it is not too late to jump in.`
+    :f.wDone.length===f.wDue.length?`Hi ${f.first}! 🎉 You finished every lesson this week. That is a full week of HSB done before Christmas!`
+    :`Hi ${f.first}! 🌿 Here is your week in Kevin's Lunch. You did ${f.wDone.length} lesson${f.wDone.length===1?"":"s"}, and every one counts.`;
+  const body=[];if(f.started){if(f.mins)body.push(`⏱ ${f.mins} minutes of study`);if(f.answered)body.push(`✍ ${f.answered} questions answered`);if(f.streak>=2)body.push(`🔥 ${f.streak}-day streak`);}
+  const cans=f.cans.length?`\n\nThis week you learned to:\n${f.cans.map(c=>"✔ "+c).join("\n")}`:"";
+  const rest=f.open.length?`\n\nThe weekend is yours: Saturday is off. If you have 20 minutes on Sunday, Day ${f.open[0].day} is waiting for you. If not, Monday is fine.`:`\n\nThe weekend is yours: rest up. Saturday is off.`;
+  const tz=nx?`\n\nComing up next: Day ${nx.day}, "${nx.title}". ${TEASE[nx.day]||""}`:"";
+  return `${head}${body.length?"\n\n"+body.join("\n"):""}${cans}${rest}${tz}\n\n${SITE}\nMr. Legall`;}
+function weekParentMsg(s,j,W){const f=weekFacts(s,j,W),nx=W.next;
+  const st=!f.started?`${f.first} has not opened Kevin's Lunch yet. Next week is a good time to start, about 40 minutes a day, one lesson at a time.`
+    :f.wDone.length===f.wDue.length?`${f.first} finished all ${f.wDue.length} lessons this week${f.mins?`, with about ${f.mins} minutes of study`:""}. That is a real achievement, and a word of praise at home would mean a lot.`
+    :`${f.first} finished ${f.wDone.length} of this week's ${f.wDue.length} lessons${f.mins?`, with about ${f.mins} minutes of study`:""}. Every lesson counts, and ${f.first} can catch up one lesson at a time.`;
+  const talk=f.cans.length?`\n\nA good thing to ask ${f.first} this weekend: "Show me that you can ${f.cans[f.cans.length-1]}." Explaining it out loud helps it stick.`:"";
+  return `Good day. Here is ${f.first}'s week in Kevin's Lunch, the Human and Social Biology study route for the Christmas break.\n\n${st}${talk}\n\nThere is no lesson on Saturday, and the route continues on Monday${nx?` with Day ${nx.day}, "${nx.title}"`:""}.\n\nThank you for your support. 🌿\nMr. Legall`;}
+async function drawWeekCard(s,j,W){
+  try{await document.fonts.load('800 40px "Baloo 2"');}catch(e){}
+  const f=weekFacts(s,j,W),Wd=1080,H=1440,P=48,HF='"Baloo 2","Trebuchet MS",system-ui,sans-serif',BF='"Trebuchet MS",system-ui,"Segoe UI",sans-serif';
+  const cv=document.createElement("canvas");cv.width=Wd;cv.height=H;const c=cv.getContext("2d");c.fillStyle="#fffdf7";c.fillRect(0,0,Wd,H);
+  /* header */
+  c.fillStyle="#1f8a4c";c.fillRect(0,0,Wd,300);c.fillStyle="#7fd39a";c.beginPath();c.ellipse(Wd-80,70,140,70,-.6,0,7);c.fill();c.fillStyle="#2fa862";c.beginPath();c.ellipse(Wd-20,230,110,52,.5,0,7);c.fill();
+  c.fillStyle="#f2c261";c.beginPath();c.arc(Wd-150,150,10,0,7);c.arc(Wd-210,95,6,0,7);c.arc(Wd-110,240,7,0,7);c.fill();
+  c.fillStyle="#d9f6e3";c.font=`700 26px ${BF}`;c.fillText(("KEVIN'S LUNCH  ·  WEEK "+W.num+" RECAP").toUpperCase(),P,66);
+  c.fillStyle="#fff";c.font=`800 ${f.first.length>9?72:86}px ${HF}`;c.fillText((f.started?"Nice work, ":"Hey ")+f.first+"!",P,160);
+  c.font=`800 30px ${BF}`;const bw=c.measureText("★  "+f.badge).width+48;c.fillStyle="#f2c261";rrect(c,P,198,bw,60,30);c.fill();c.fillStyle="#5a3b00";c.fillText("★  "+f.badge,P+24,239);
+  let y=340;
+  if(f.started){
+    /* four big numbers */
+    const tiles=[[`${f.wDone.length}/${f.wDue.length}`,"lessons this week","#e3f6ea","#17703c"],[String(f.mins),"minutes studied","#fff3d6","#a85d00"],[String(f.answered||"–"),"questions answered","#e8f0ff","#2a4fa3"],f.streak>=2?[String(f.streak),"day streak","#fde8e4","#b23b22"]:[`${j.doneN}/${L.filter(l=>!l.bonus).length}`,"lessons on the route","#fde8e4","#b23b22"]];
+    const tw=(Wd-2*P-20)/2,th=136;tiles.forEach(([n,lab,bg,fg],i)=>{const x=P+(i%2)*(tw+20),yy=y+Math.floor(i/2)*(th+20);c.fillStyle=bg;rrect(c,x,yy,tw,th,24);c.fill();c.fillStyle=fg;c.font=`800 68px ${HF}`;c.fillText(n,x+28,yy+78);c.font=`700 26px ${BF}`;c.fillText(lab,x+30,yy+116);});
+    y+=2*th+20+46;
+  }else{c.fillStyle="#1f2a37";c.font=`700 34px ${BF}`;wrapText(c,"Kevin's Lunch is ready and waiting. Day 1 takes about 40 minutes, and you can start any day.",Wd-2*P,3).forEach((ln,k)=>c.fillText(ln,P,y+30+k*46));y+=190;}
+  /* the week as five dots */
+  c.fillStyle="#6b7380";c.font=`700 24px ${BF}`;c.fillText("YOUR WEEK",P,y);y+=20;
+  const n=W.days.length,gw=(Wd-2*P)/Math.max(n,1);W.days.forEach((l,i)=>{const cx=P+gw*i+gw/2,cy=y+52,d=s.days[l.day],done=d&&d.done,due=l.date<=f.t;
+    c.fillStyle=done?"#1f8a4c":due?"#fff3d6":"#f1f3f5";c.beginPath();c.arc(cx,cy,42,0,7);c.fill();c.strokeStyle=done?"#1f8a4c":due?"#f2c261":"#dde1e5";c.lineWidth=4;c.stroke();
+    if(done){c.strokeStyle="#fff";c.lineWidth=8;c.lineCap="round";c.lineJoin="round";c.beginPath();c.moveTo(cx-17,cy);c.lineTo(cx-4,cy+13);c.lineTo(cx+18,cy-12);c.stroke();}
+    else{c.fillStyle=due?"#a85d00":"#9aa1ab";c.font=`800 30px ${HF}`;c.textAlign="center";c.fillText(String(l.day),cx,cy+11);c.textAlign="left";}
+    c.fillStyle="#4b5563";c.font=`700 22px ${BF}`;c.textAlign="center";c.fillText(DN[dowOf(l.date)]+" · Day "+l.day,cx,cy+80);c.textAlign="left";});
+  y+=190;
+  /* what they can do now */
+  if(f.cans.length){c.fillStyle="#6b7380";c.font=`700 24px ${BF}`;c.fillText("THIS WEEK YOU LEARNED TO…",P,y);y+=14;
+    c.font=`600 28px ${BF}`;f.cans.forEach(cn=>{const ls=wrapText(c,cn.charAt(0).toUpperCase()+cn.slice(1),Wd-2*P-60,2);c.fillStyle="#1f8a4c";c.font=`800 30px ${BF}`;c.fillText("✓",P,y+38);c.fillStyle="#1f2a37";c.font=`600 28px ${BF}`;ls.forEach((ln,k)=>c.fillText(ln,P+46,y+38+k*36));y+=ls.length*36+12;});y+=14;}
+  /* coming next */
+  const nx=W.next,boxH=Math.min(250,H-y-90);if(nx&&boxH>150){c.fillStyle="#e9f7ef";rrect(c,P,y,Wd-2*P,boxH,24);c.fill();c.fillStyle="#17703c";c.font=`800 24px ${BF}`;c.fillText(("NEXT UP · "+DN[dowOf(nx.date)]+" "+dm(nx.date)).toUpperCase(),P+30,y+46);
+    c.font=`800 40px ${HF}`;c.fillStyle="#1f2a37";c.fillText("Day "+nx.day+": "+nx.title,P+30,y+98,Wd-2*P-60);c.font=`600 26px ${BF}`;c.fillStyle="#374151";wrapText(c,TEASE[nx.day]||nx.topic||"",Wd-2*P-60,Math.max(1,Math.floor((boxH-120)/34))).forEach((ln,k)=>c.fillText(ln,P+30,y+140+k*34));}
+  c.fillStyle="#6b7380";c.font=`600 24px ${BF}`;c.fillText("Saturday is off. Rest up!  ·  Mr. Legall",P,H-40);c.textAlign="right";c.fillText(SITE.replace("https://","").replace(/\/$/,""),Wd-P,H-40);c.textAlign="left";
+  return new Promise(r=>cv.toBlob(r,"image/png"));}
+/* the teacher's own detailed report: one HTML file that opens on any device and prints cleanly. It has scores, so it is for Mr. Legall only. */
+function weekReport(rows,W){const t=realDay(),e=esc,dn=(s,l)=>s.days[l.day]&&s.days[l.day].done;
+  const st=rows.map(x=>({...x,f:weekFacts(x.s,x.j,W)}));
+  const miss={};st.forEach(({s})=>(s.missed||[]).forEach(m=>{const k=m.id;(miss[k]=miss[k]||{m,n:0,who:[]}).n++;miss[k].who.push(s.name.split(" ")[0]);}));
+  const hard=Object.values(miss).sort((a,b)=>b.n-a.n||a.m.day-b.m.day).slice(0,10);
+  const full=st.filter(x=>x.f.wDue.length&&x.f.wDone.length===x.f.wDue.length).length,never=st.filter(x=>!x.s.last).length,tm=st.reduce((a,x)=>a+x.f.mins,0),tq=st.reduce((a,x)=>a+x.f.answered,0);
+  const stat=(n,l)=>`<div class="st"><b>${n}</b><span>${l}</span></div>`;
+  const stu=({s,j,f})=>`<section class="stu"><h2>${e(s.name)} <small>${e(s.cls)}</small> <span class="badge">${e(f.badge)}</span></h2>
+   <p class="meta">This week: ${f.wDone.length} of ${f.wDue.length} lessons · ${f.mins} min · ${f.answered} questions answered · Overall: ${j.doneN} of ${j.due.length} lessons · score ${j.doneN?j.pc+"%":"–"} · streak ${s.streak||0} · last seen ${s.last?short(s.last):"never"}${(s.members||[]).length>1?" · "+s.members.length+" records grouped":""}</p>
+   ${j.flags.length?`<p>${j.flags.map(([x,c])=>`<span class="flag ${c}">${e(x)}</span>`).join(" ")}</p>`:""}
+   <table><tr><th>Lesson</th><th>Status</th><th>Points</th><th>Time</th></tr>${j.due.map(l=>{const d=s.days[l.day];return `<tr><td>Day ${l.day}: ${e(l.title)}</td><td>${d&&d.done?"Done "+short(d.done)+(d.done>l.date?" (caught up)":""):d?"Started, step "+((d.step||0)+1)+(d.nsteps?" of "+d.nsteps:"")+(d.left&&d.left.length?`<br><small>Left: ${d.left.map(e).join("; ")}</small>`:""):"Not started"}</td><td>${d?d.pts+(d.max?" / "+d.max+" ("+Math.round(d.pts/d.max*100)+"%)":""):"–"}</td><td>${d?fmtT(d.time):"–"}</td></tr>`;}).join("")}</table>
+   ${s.missed&&s.missed.length?`<h3>Still to get right (${s.missed.length})</h3><ul>${s.missed.map(m=>`<li>Day ${m.day}: ${e(m.q)}…</li>`).join("")}</ul>`:`<p class="ok">Nothing left to get right.</p>`}
+   ${s.cleared?`<p>Went back and got ${s.cleared} missed question${s.cleared>1?"s":""} right.</p>`:""}
+   ${Object.keys(s.replies||{}).length?`<h3>Replies to your notes</h3><ul>${Object.values(s.replies).map(r=>`<li><b>${e(REPLY[r.kind]||r.kind)}</b>${r.text?` “${e(r.text)}”`:""} <small>${short(r.at.slice(0,10))}</small></li>`).join("")}</ul>`:""}
+   ${f.cans.length?`<p><b>Ask in class:</b> “Show me that you can ${e(f.cans[f.cans.length-1])}.”</p>`:""}</section>`;
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kevin's Lunch · ${e(W.label)} · teacher summary</title><style>
+body{font:16px/1.45 "Trebuchet MS",system-ui,sans-serif;color:#1f2a37;margin:0;background:#fffdf7}main{max-width:900px;margin:0 auto;padding:20px}
+header{background:#1f8a4c;color:#fff;padding:22px 20px}header h1{margin:4px 0 0;font-size:30px}header p{margin:0;opacity:.85;font-weight:700;letter-spacing:.04em;font-size:13px}
+.sts{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}.st{flex:1 1 140px;background:#e9f7ef;border-radius:14px;padding:12px}.st b{display:block;font-size:28px;color:#17703c}.st span{font-size:14px;color:#4b5563}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:14px}td,th{border:1px solid #dde1e5;padding:6px 8px;text-align:left;vertical-align:top}th{background:#f1f3f5}
+.stu{border:2px solid #dde1e5;border-radius:16px;padding:14px 16px;margin:18px 0;break-inside:avoid}.stu h2{margin:0;font-size:22px}.stu h2 small{color:#6b7380;font-size:15px}.stu h3{font-size:16px;margin:12px 0 4px}.meta{color:#4b5563;font-size:14px;margin:4px 0}
+.badge{font-size:13px;background:#f2c261;color:#5a3b00;border-radius:12px;padding:2px 10px;vertical-align:middle}.flag{font-size:12px;border-radius:10px;padding:2px 8px;font-weight:700}.flag.bad{background:#fde2dd;color:#a3271a}.flag.mid{background:#fff3d6;color:#8a4b00}.flag.good{background:#e3f6ea;color:#17703c}.ok{color:#17703c}
+.note{color:#6b7380;font-size:14px}@media print{header{-webkit-print-color-adjust:exact;print-color-adjust:exact}.stu{page-break-inside:avoid}}</style></head><body>
+<header><p>KEVIN'S LUNCH · TEACHER SUMMARY · FOR MR. LEGALL ONLY</p><h1>${e(W.label)}</h1><p style="margin-top:6px">Made ${nice(t)}</p></header><main>
+<p class="note">This report has scores and missed questions, so keep it to yourself. The cards and messages in the zip show effort only.</p>
+<div class="sts">${stat(st.length,"students")}${stat(full,"finished every lesson this week")}${stat(tm,"minutes studied this week, all together")}${stat(tq,"questions answered this week")}${stat(never,"have not opened it yet")}</div>
+<h2>The class at a glance</h2><table><tr><th>Student</th><th>Class</th><th>This week</th><th>Overall</th><th>Score</th><th>Minutes (week)</th><th>Streak</th><th>Last seen</th></tr>
+${st.map(({s,j,f})=>`<tr><td>${e(s.name)}</td><td>${e(s.cls)}</td><td>${f.wDone.length} / ${f.wDue.length}</td><td>${j.doneN} / ${j.due.length}</td><td>${j.doneN?j.pc+"%":"–"}</td><td>${f.mins}</td><td>${s.streak||0}</td><td>${s.last?short(s.last):"never"}</td></tr>`).join("")}</table>
+${hard.length?`<h2>Questions most students still have to get right</h2><p class="note">Worth a few minutes in class on Monday.</p><table><tr><th>Day</th><th>Question</th><th>Students</th></tr>${hard.map(h=>`<tr><td>${h.m.day}</td><td>${e(h.m.q)}…</td><td>${h.n}: ${h.who.map(e).join(", ")}</td></tr>`).join("")}</table>`:""}
+<h2>Each student</h2>${st.map(stu).join("")}</main></body></html>`;}
+function weekRows(){const J=classView.J||[],live=!!(window.KLFB&&KLFB.ready&&J.some(x=>!x.s.demo&&!x.s.you));return J.filter(x=>!x.s.you&&(live?!x.s.demo:true)).slice().sort((a,b)=>a.s.cls.localeCompare(b.s.cls)||a.s.name.localeCompare(b.s.name));}
+function weekPanel(){const W=weekOf(realDay()),rows=weekRows();
+  return `<details class="card" id="weekbox" style="margin-top:16px"><summary style="cursor:pointer;font-weight:800;font-size:19px">Weekend summary · ${esc(W.label.split(" · ")[0])} <small style="font-weight:600;color:var(--soft)">(${rows.length} student${rows.length===1?"":"s"})</small></summary>
+  <p class="note">One download for the weekend. The zip has:</p><ul class="note"><li><b>A "my week" card for every student</b> (a picture for WhatsApp): lessons this week, minutes, questions answered, streak, three things they learned, and a teaser for ${W.next?"Day "+W.next.day:"the next lesson"}. Effort only: no scores, no wrong answers.</li><li><b>Messages.txt</b>: a hype message for each student and one for their parents, ready to paste under the card.</li><li><b>Teacher summary.html</b>: your detailed report for everyone (scores, time, every lesson, missed questions, the questions most of the class still has to get right). It opens in any browser and prints well. For you only.</li></ul>
+  ${rows.some(x=>x.s.demo)?'<p class="note"><b>Offline preview:</b> these are sample students. With Firebase connected, it uses your real class.</p>':""}
+  <p><button type="button" class="btn gold" id="wkAll">Download the weekend summary (one zip file)</button></p>
+  <p><button type="button" class="btn ghost" id="wkRep">Download only my teacher summary</button></p>
+  <div id="wkOne">${rows.map(({s})=>`<div class="btnrow" style="margin:6px 0;align-items:center" data-wsid="${esc(s.sid)}"><span style="flex:1 1 100%"><b>${esc(s.name)}</b> <small class="note">${esc(s.cls)}</small></span><button type="button" class="btn ghost wkc">Card</button><button type="button" class="btn ghost wkm">Copy message</button><button type="button" class="btn ghost wkp">Copy parents' message</button></div>`).join("")}</div></details>`;}
+function bindWeekPanel(){const box=$("weekbox");if(!box)return;const W=weekOf(realDay()),rows=()=>weekRows(),stamp=realDay();
+  const copy=async(t,what)=>{try{await navigator.clipboard.writeText(t);toast("Copied "+what+". Paste it under the card in WhatsApp.");}catch(e){prompt("Copy this:",t);}};
+  $("wkRep").onclick=()=>{const r=rows();if(!r.length)return toast("No students yet.");saveBlob(new Blob([weekReport(r,W)],{type:"text/html"}),`Kevins Lunch teacher summary ${stamp}.html`);};
+  box.querySelectorAll("[data-wsid]").forEach(el=>{const x=rows().find(x=>x.s.sid===el.dataset.wsid);if(!x)return;
+    el.querySelector(".wkc").onclick=async()=>saveBlob(await drawWeekCard(x.s,x.j,W),"My week - "+cardFile(x.s).replace(/^Kevins Lunch calendar - /,"")+".png");
+    el.querySelector(".wkm").onclick=()=>copy(weekStudentMsg(x.s,x.j,W),"the message for "+x.s.name.split(" ")[0]);
+    el.querySelector(".wkp").onclick=()=>copy(weekParentMsg(x.s,x.j,W),"the parents' message");});
+  $("wkAll").onclick=async()=>{const b=$("wkAll"),r=rows();if(!r.length)return toast("No students yet.");b.disabled=true;b.textContent="Making "+r.length+" cards…";
+    try{const files=[{name:"Teacher summary (for you only).html",blob:new Blob([weekReport(r,W)],{type:"text/html"})}];let txt="";
+      for(const x of r){let nm="Cards/"+cardFile(x.s).replace(/^Kevins Lunch calendar - /,""),k=1;const base=nm;while(files.some(f=>f.name===nm+".png"))nm=base+" "+(++k);
+        files.push({name:nm+".png",blob:await drawWeekCard(x.s,x.j,W)});
+        txt+=`=== ${x.s.name} (${x.s.cls}) ===\n\n--- Message for ${x.s.name.split(" ")[0]} ---\n${weekStudentMsg(x.s,x.j,W)}\n\n--- Message for the parents ---\n${weekParentMsg(x.s,x.j,W)}\n\n\n`;}
+      files.push({name:"Messages.txt",blob:new Blob(["\ufeff"+txt],{type:"text/plain"})});saveBlob(await makeZip(files),`Kevins Lunch weekend summary ${stamp}.zip`);toast("Downloaded the summary for "+r.length+" student"+(r.length>1?"s":"")+".");}
+    catch(e){console.warn(e);toast("Something went wrong making the summary. Try again.");}
+    b.disabled=false;b.textContent="Download the weekend summary (one zip file)";};}
 /* the inbox: replies from students you have not looked at yet, "I need help" first */
 const inboxHTML=J=>{const it=J.flatMap(x=>unseenReplies(x.s).map(([k,r])=>({x,k,r}))).sort((a,b)=>((b.r.kind==="help")-(a.r.kind==="help"))||(a.r.at<b.r.at?1:-1));
   return `<h2 style="margin:0 0 8px;font-size:22px">Inbox ${it.length?`<span class="rbadge${it.some(i=>i.r.kind==="help")?" help":""}">${it.length} new</span>`:""}</h2>`+(it.length?`<ul class="inb">${it.map(i=>`<li data-sid="${esc(i.x.s.sid)}" tabindex="0"><b>${esc(i.x.s.name)}</b> <small>${esc(i.x.s.cls)} · ${short(i.r.at.slice(0,10))}</small><br><span class="flag ${i.r.kind==="help"?"bad":"good"}">${esc(REPLY[i.r.kind]||i.r.kind)}</span>${i.r.text?` “${esc(i.r.text)}”`:""}${i.r.note?`<br><small>In reply to: “${esc(i.r.note)}”</small>`:""}</li>`).join("")}</ul>`:`<p class="note" style="margin:0">No new replies.</p>`);};
