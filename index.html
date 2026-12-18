@@ -251,6 +251,9 @@ textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .todo{text-align:left;max-width:360px;margin:0 auto 8px;padding-left:22px}
 .todo li.ok{color:var(--ok)}
 .todo a{color:inherit;font-weight:800}
+.todo{list-style:none;padding-left:0}.todo li{margin:8px 0}.todo a{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 14px;border:2px solid var(--line);border-radius:14px;background:var(--card);text-decoration:none}.todo a:hover,.todo a:focus-visible{border-color:var(--tone,var(--lime))}
+.todo a::before{content:"➜";flex:none;font-size:20px;color:var(--tone,var(--lime));animation:kl-nudge 1.4s ease-in-out infinite}.todo li:nth-child(2) a::before{animation-delay:.2s}.todo li:nth-child(3) a::before{animation-delay:.4s}
+@keyframes kl-nudge{0%,100%{transform:translateX(0);opacity:.75}50%{transform:translateX(6px);opacity:1}}
 .chain{display:flex;gap:6px;overflow-x:auto;padding:14px 0 6px;align-items:center;scrollbar-width:thin;-webkit-mask-image:linear-gradient(to right,transparent 0,#000 18px,#000 calc(100% - 18px),transparent 100%);mask-image:linear-gradient(to right,transparent 0,#000 18px,#000 calc(100% - 18px),transparent 100%)}
 .chain .ct{flex:none;font-family:"Baloo 2",sans-serif;font-weight:800;color:var(--soft);font-size:16px;margin-right:4px}
 .chain .lk{flex:none;max-width:210px;font-size:14px;font-weight:800;line-height:1.25;border-radius:12px;padding:6px 10px;border:2px solid var(--line);background:var(--card);text-align:left;min-height:44px}
