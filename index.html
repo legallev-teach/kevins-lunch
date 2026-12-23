@@ -547,14 +547,18 @@ function renderQ(box,id,q,day,label,base){
     const okK=k=>W(tas[k].value)>=need(k);
     const text=()=>tas.map(x=>x.value.trim()).join("\n");
     const upd=()=>{if(parts)parts.forEach((p,k)=>{if(k&&tas.slice(0,k).every((x,j)=>okK(j)))box.querySelector(`.pt[data-k="${k}"]`).hidden=false;});chk.disabled=!tas.every((x,k)=>okK(k));};
-    tas.forEach(x=>x.oninput=upd);
+    /* half-written answers: kept on this device as the student types (S.drafts), put back when they return, and removed once the answer is marked */
+    const keepDraft=()=>{(S.drafts=S.drafts||{})[id]=tas.map(x=>x.value);clearTimeout(renderQ.dt);renderQ.dt=setTimeout(saveLocal,400);};
+    tas.forEach(x=>x.oninput=()=>{upd();if(!A)keepDraft();});
+    const dr=!A&&!q.paper&&(S.drafts||{})[id];if(dr){dr.forEach((v,k)=>{if(tas[k])tas[k].value=v;});upd();}
+    if(!q.paper)box.querySelector(".wc").append(" Your words save on this device as you type.");
     const reveal=(saved)=>{
       tas.forEach(x=>x.readOnly=true);box.querySelectorAll(".pt").forEach(p=>p.hidden=false);chk.hidden=true;box.querySelector(".wc").hidden=true;cmp.hidden=false;
       const ticks=saved?saved.slice():Array(q.points.length).fill(null);
       const draw=()=>{cmp.innerHTML=`<p class="sub">A model answer</p><p class="model">${q.model}</p><p class="sub">Now be honest: did your answer say ${q.points.length>1?"each of these":"this"}?</p><div class="kp">${q.points.map((p,i)=>`<div><span>${p}</span><button class="y${ticks[i]===1?" on":""}" data-i="${i}" data-v="1">My answer has this</button><button class="n${ticks[i]===0?" on":""}" data-i="${i}" data-v="0">Missing</button></div>`).join("")}</div>`;
         if(!saved)cmp.querySelectorAll(".kp button").forEach(b=>b.onclick=()=>{ticks[+b.dataset.i]=+b.dataset.v;draw();if(!ticks.includes(null))fin();});else cmp.querySelectorAll(".kp button").forEach(b=>b.disabled=true);};
       const fin=()=>{const have=ticks.filter(x=>x===1).length,all=q.points.length;
-        if(!A)done(true,pts,{text:text(),texts:tas.map(x=>x.value),ticks});
+        if(!A){if(S.drafts)delete S.drafts[id];done(true,pts,{text:text(),texts:tas.map(x=>x.value),ticks});}
         const w=box.querySelector(".why");w.hidden=false;w.className="why okc";
         w.innerHTML=`<b>+${pts} points for checking your own work</b>You had ${have} of ${all} key point${all>1?"s":""}. ${have===all?(q.mini?"Nicely put.":"That's a full-marks answer. Excellent."):"Read your answer again with the missing "+(all>1?"points":"point")+" added. That is exactly how you pick up the marks you would have lost."}`;};
       draw();if(saved)fin();
@@ -1365,7 +1369,7 @@ function teacherBar(){
     if(S.nsteps&&S.nsteps[d])S.step[d]=S.nsteps[d]-1;
     const need=maxDay(d)-ptsRaw(d);if(need>0)record("teach-"+d+"-"+Date.now(),d,true,need);else{tryDone(d);save();}
     route();};
-  $("tReset").onclick=()=>{try{localStorage.removeItem("kl.lab4");}catch(e){}S.ans={};S.time={};S.review=[];S.done={};S.step={};save();location.hash="";route();};
+  $("tReset").onclick=()=>{try{localStorage.removeItem("kl.lab4");}catch(e){}S.ans={};S.time={};S.review=[];S.done={};S.step={};S.drafts={};save();location.hash="";route();};
 }
 $("tBtn").onclick=()=>{
   if(S.teacher){S.teacher=false;S.fakeToday="";S.allOpen=false;save();$("tForm").innerHTML="";location.hash="";route();return;}
@@ -1418,8 +1422,8 @@ const KLFB = window.KLFB = {
   async removeStudent(sid) { try { await F.deleteDoc(F.doc(db, "students", sid)); } catch (e) { console.warn(e); } }
 };
 
-/* fields kept only on this device (teacher tools) */
-const LOCAL_ONLY = ["teacher", "fakeToday", "allOpen", "sid"];
+/* fields kept only on this device (teacher tools, half-written answers) */
+const LOCAL_ONLY = ["teacher", "fakeToday", "allOpen", "sid", "drafts"];
 const cloudState = S => { const o = {}; for (const k in S) if (!LOCAL_ONLY.includes(k)) o[k] = S[k]; return o; };
 
 /* combine progress from this device (a) and from the account online (b): nothing a student earned is lost */
@@ -1474,7 +1478,7 @@ async function adopt(u) {
   let cloud = null;
   try { const snap = await F.getDoc(F.doc(db, "students", u.uid)); if (snap.exists() && snap.data().state) cloud = JSON.parse(snap.data().state); }
   catch (e) { console.warn("Could not read saved progress", e); }
-  const keep = { teacher: S.teacher, fakeToday: S.fakeToday, allOpen: S.allOpen };
+  const keep = { teacher: S.teacher, fakeToday: S.fakeToday, allOpen: S.allOpen, drafts: S.drafts || {} };
   const next = cloud ? merge(cloudState(S), cloud) : cloudState(S);
   KL.replaceS({ ...next, ...keep, sid: u.uid });
   firstPush = true;
@@ -1517,7 +1521,7 @@ async function readRecord(sid) { const snap = await F.getDoc(F.doc(db, "students
 function absorb(st) {
   const S = KL.S, o = {}; for (const k in st) if (!NOCOPY.includes(k) && !LOCAL_ONLY.includes(k)) o[k] = st[k];
   if (o.ans) { o.ans = { ...o.ans }; for (const id in S.ans || {}) delete o.ans[id]; }                   /* this device's own answers are never replaced */
-  const keep = { teacher: S.teacher, fakeToday: S.fakeToday, allOpen: S.allOpen, sid: S.sid, name: S.name, cls: S.cls };
+  const keep = { teacher: S.teacher, fakeToday: S.fakeToday, allOpen: S.allOpen, drafts: S.drafts || {}, sid: S.sid, name: S.name, cls: S.cls };
   KL.replaceS({ ...merge(cloudState(S), o), ...keep });
 }
 async function claim(gid, n, c) {
