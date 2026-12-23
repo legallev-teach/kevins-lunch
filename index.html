@@ -580,9 +580,13 @@ function hintHTML(q,base){
   return `<details class="hint"><summary>Need a reminder? The order of the answer</summary>${q.hint}${src?`<p><a href="#day-${src.day}~${encodeURIComponent(step)}">Go back to the full walkthrough in Day ${src.day}</a><br><span class="note">Your place in today's lesson is saved. Tap Back on your device to return.</span></p>`:""}</details>`;
 }
 /* ---------- warm-up: missed questions + spaced recall from 1, 3 and 6 lessons back ---------- */
+const WARMCAP=5;
 function warmItems(l){
   const Q={};ALL.forEach(x=>Object.entries(x.qs||{}).forEach(([k,v])=>Q[k]={q:v,day:x.day}));
-  const items=S.review.filter(id=>Q[id]&&Q[id].day<l.day).map(id=>{const full=PTS(Q[id].q),got=(S.ans[id]||{}).pts||0;return {id:"r"+l.day+"|"+id,base:id,q:{...Q[id].q,bonusPts:Math.max(1,full-got)},label:"Bonus · Second chance from Day "+Q[id].day};});
+  /* second chances: at most WARMCAP in one lesson's warm-up, oldest first. The rest stay in S.review and wait for the next lessons.
+     Ones already answered in this warm-up count, so reopening the lesson never brings a fresh batch */
+  const used=Object.keys(S.ans).filter(id=>id.startsWith("r"+l.day+"|")).length,room=Math.max(0,WARMCAP-used);
+  const items=S.review.filter(id=>Q[id]&&Q[id].day<l.day).slice(0,room).map(id=>{const full=PTS(Q[id].q),got=(S.ans[id]||{}).pts||0;return {id:"r"+l.day+"|"+id,base:id,q:{...Q[id].q,bonusPts:Math.max(1,full-got)},label:"Bonus · Second chance from Day "+Q[id].day};});
   [1,3,6].forEach(gap=>{const src=L.find(x=>x.day===l.day-gap);if(!src||!src.recall)return;const keys=Object.keys(src.recall);if(!keys.length)return;
     const k=keys[(l.day*7+gap)%keys.length];items.push({id:"rc-"+l.day+"|"+k,q:{t:"fill",pts:5,...src.recall[k]},label:"Bonus · Remember Day "+src.day+"?"});});
   return items;
