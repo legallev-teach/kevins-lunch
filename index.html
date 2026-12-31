@@ -350,7 +350,7 @@ textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .unhide:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .mnote{border-left:7px solid var(--gold);background:color-mix(in srgb,var(--gold) 10%,var(--card))}
 .sorth{all:unset;cursor:pointer;font:inherit;font-weight:700;white-space:nowrap;border-bottom:2px dotted currentColor}.sorth.on{color:var(--lime);border-bottom-style:solid}.sorth:focus-visible{outline:2px solid currentColor;outline-offset:2px}
-.tofin{margin:8px 0 0;padding:8px 12px;border-radius:12px;background:var(--bg);border:2px solid var(--line);font-size:16px}.tofin .ok{color:var(--lime)}.tofin .svb{display:block;font-size:14px;color:var(--soft);margin-top:2px}.svb.bad{color:#b4231f}.why{color:#a85d00}
+.tofin{margin:8px 0 0;padding:8px 12px;border-radius:12px;background:var(--bg);border:2px solid var(--line);font-size:16px}.tofin .ok{color:var(--lime)}.tofin .svb{display:block;font-size:14px;color:var(--soft);margin-top:2px}.svb.bad{color:#b4231f}.synclink{color:inherit;font-size:15px;font-weight:700;display:inline-block;padding:10px 0}.synctx{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:15px;background:var(--bg);border:2px solid var(--line);border-radius:12px;padding:12px;margin:8px 0}.why{color:#a85d00}
 .inb{list-style:none;padding:0;margin:0}.inb li{padding:10px 12px;border:2px solid var(--line);border-radius:12px;margin:8px 0;cursor:pointer}.inb li:hover,.inb li:focus-visible{border-color:var(--lime)}.crow{padding:10px 0;border-top:1px solid var(--line)}.crow .btnrow{margin:6px 0}.crow .btn{min-height:40px;padding:6px 14px;font-size:16px}.cmsg{width:100%;font:inherit;font-size:16px;padding:10px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}.cname{display:block;cursor:pointer}
 .rbadge{display:inline-block;font-size:12px;font-weight:800;padding:2px 8px;border-radius:10px;background:#dbeafe;color:#1d4ed8;margin-left:4px}.rbadge.help{background:#fde3dc;color:#b33a1f}
 .rep{margin:4px 0}.rep.help b{color:#b33a1f}.replies li,.notes li{margin:8px 0}.replies small,.notes small{color:var(--soft)}.ndel,.gsep{margin-left:8px}.gopt{display:block;margin:6px 0;font-weight:600}.gopt input{width:20px;height:20px;vertical-align:middle;margin-right:6px}
@@ -361,7 +361,7 @@ textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 <div class="bar"><div class="wrap" id="bar"><a class="brand" href="#">Kevin's <span>Lunch</span></a></div></div>
 <main id="app"><div class="wrap"><p style="padding:40px 0">Loading…</p></div></main>
 <div class="toast" id="toast" role="status"></div>
-<footer><div class="wrap">HSB daily study for Form 4 · CUC Secondary · Mr. Legall<br><a href="#glossary" style="color:var(--soft);padding:8px 4px;display:inline-block">Glossary</a> · <button id="tBtn">Teacher</button><span id="tForm"></span></div></footer>
+<footer><div class="wrap">HSB daily study for Form 4 · CUC Secondary · Mr. Legall<br><a href="#glossary" style="color:var(--soft);padding:8px 4px;display:inline-block">Glossary</a> · <a href="#sync" style="color:var(--soft);padding:8px 4px;display:inline-block">Check my work is reaching Mr. Legall</a> · <button id="tBtn">Teacher</button><span id="tForm"></span></div></footer>
 <script src="lessons.js"></script>
 <script>
 {
@@ -399,9 +399,41 @@ const pickOne=a=>a[Math.floor(Math.random()*a.length)];
 let S={};
 try{S=JSON.parse(localStorage.getItem(KEY)||"{}")||{};}catch(e){S={};}
 S.ans=S.ans||{};S.time=S.time||{};S.review=S.review||[];S.twice=S.twice||[];S.done=S.done||{};S.step=S.step||{};
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}cloudSave();}
+/* ---- several tabs open on one device ----
+   Every tab holds its own copy of the work. A tab left open from yesterday used to save its old copy over today's work, on the device and online.
+   Now nothing is written before joining what is already saved: joining only ever ADDS (answers, finished lessons, steps, time).
+   A second copy (KEEP) is kept beside the first, so a tab still running the old version of this page cannot erase work either. */
+const KEEP=KEY+".keep";let lastRaw="";
+const realSid=x=>String(x||"").length>=20;                                     /* a Firebase ID, not the temporary one made before sign-in */
+const nameEq=(a,b)=>!a||!b||String(a).toLowerCase().replace(/[^a-z]/g,"")===String(b).toLowerCase().replace(/[^a-z]/g,"");
+function joinIn(b){
+  if(!b||typeof b!=="object"||(b.wipe||0)<(S.wipe||0))return;                    /* saved before a "Reset progress": leave it out */
+  if((realSid(b.sid)&&realSid(S.sid)&&b.sid!==S.sid)||!nameEq(b.name,S.name))return; /* never mix two students */
+  if((b.wipe||0)>(S.wipe||0)){S.ans={};S.time={};S.review=[];S.twice=[];S.done={};S.step={};S.drafts={};S.wipe=b.wipe;}
+  const big=(k,o)=>{const m=S[k]=S[k]||{};for(const i in o||{})if(typeof o[i]==="number")m[i]=Math.max(m[i]||0,o[i]);};
+  const fresh=new Set();
+  for(const id in b.ans||{}){const x=S.ans[id],y=b.ans[id];if(!x)fresh.add(id);if(y&&(!x||(y.at&&x.at&&y.at<x.at)))S.ans[id]=y;}   /* the first try is the one that counts */
+  for(const d in b.done||{})if(b.done[d]&&(!S.done[d]||b.done[d]<S.done[d]))S.done[d]=b.done[d];
+  big("step",b.step);big("time",b.time);
+  for(const d in b.am||{}){S.am=S.am||{};const m=S.am[d]=S.am[d]||{};for(const k in b.am[d])m[k]=Math.max(m[k]||0,b.am[d][k]);}
+  ["daily","dsync"].forEach(k=>{for(const d in b[k]||{}){S[k]=S[k]||{};const m=S[k][d]=S[k][d]||{q:0,c:0,s:0};for(const f in b[k][d])m[f]=Math.max(m[f]||0,b[k][d][f]||0);}});
+  (b.review||[]).forEach(id=>{if((fresh.has(id)||!S.ans[id])&&!S.review.includes(id))S.review.push(id);});
+  S.review=S.review.filter(id=>!Object.keys(S.ans).some(k=>/^r\d+\|/.test(k)&&k.slice(k.indexOf("|")+1)===id));                /* already came back in a warm-up: once is enough */
+  (b.twice||[]).forEach(id=>{if(!S.twice.includes(id))S.twice.push(id);});
+  if((b.reports||[]).length){const have=new Set((S.reports||[]).map(x=>x.at+x.text));S.reports=(S.reports||[]).concat(b.reports.filter(x=>!have.has(x.at+x.text)));}
+  if((b.lastOpen||"")>(S.lastOpen||""))S.lastOpen=b.lastOpen;
+  for(const id in b.drafts||{}){S.drafts=S.drafts||{};if(!S.ans[id]&&!S.drafts[id])S.drafts[id]=b.drafts[id];}
+  for(const k in b){if(["ans","done","step","time","am","daily","dsync","review","twice","reports","lastOpen","drafts","sid","wipe","teacher","fakeToday","allOpen"].includes(k))continue;
+    if(S[k]===undefined||S[k]==="")S[k]=b[k];else if(b[k]&&S[k]&&typeof b[k]==="object"&&typeof S[k]==="object"&&!Array.isArray(b[k]))for(const i in b[k])if(S[k][i]===undefined)S[k][i]=b[k][i];}
+}
+/* bring in whatever another tab saved since this tab last looked */
+function pullDisk(){for(const k of [KEY,KEEP]){let raw="";try{raw=localStorage.getItem(k)||"";}catch(e){}if(raw&&raw!==lastRaw)try{joinIn(JSON.parse(raw));}catch(e){console.warn("Saved copy could not be read",e);}}}
+function putDisk(){pullDisk();try{const raw=JSON.stringify(S);localStorage.setItem(KEY,raw);lastRaw=raw;localStorage.setItem(KEEP,raw);}catch(e){}}
+window.addEventListener("storage",e=>{if((e.key===KEY||e.key===KEEP)&&e.newValue&&e.newValue!==lastRaw){pullDisk();if(!cur&&$("notebox")&&document.visibilityState==="hidden")route();}});
+pullDisk();
+function save(){putDisk();cloudSave();}
 function cloudSave(){if(window.KLFB)KLFB.queue();}   /* Firebase (module script at the end of the page) sends progress online a few seconds later */
-function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+function saveLocal(){putDisk();}
 
 const today=()=>(S.teacher&&S.fakeToday)||ymd(new Date());
 /* the class dashboard always uses the real date: "Pretend today is" is only for previewing lessons */
@@ -443,8 +475,10 @@ function record(id,day,ok,pts,extra){
 const lessonOf=d=>ALL.find(x=>x.day===d)||{};
 /* what is still missing before a lesson counts as finished (names of the essential questions not answered yet) */
 const leftOf=d=>(lessonOf(d).mastery||[]).filter(([id])=>!S.ans[id]);
-/* "Saved to Mr. Legall": shown only when Firebase is connected; it says plainly when something has not reached him yet */
-const saveLabel=()=>{const K=window.KLFB;if(!K||!K.ready)return "";if(K.state==="saved"||!K.state)return "Saved to Mr. Legall ✓";if(K.state==="failed"||(K.since&&Date.now()-K.since>12000))return "Not sent to Mr. Legall yet. It will send when you have internet.";return "Sending to Mr. Legall…";};
+/* "Saved to Mr. Legall": shown only after the server has confirmed the save. If the saving part could not start, it says so instead of staying blank */
+const T0=Date.now();
+const NOTSENT="Not sent to Mr. Legall yet. Your work is safe on this device.";
+const saveLabel=()=>{const K=window.KLFB;if(!K||K.failed||!K.ready)return (K&&K.failed)||Date.now()-T0>15000?NOTSENT:"Connecting to Mr. Legall…";if(K.state==="saved")return "Saved to Mr. Legall ✓";if(K.state==="failed"||(K.since&&Date.now()-K.since>12000))return NOTSENT;return "Sending to Mr. Legall…";};
 setInterval(()=>{document.querySelectorAll(".svb").forEach(e=>{const t=saveLabel();if(e.textContent!==t)e.textContent=t;e.classList.toggle("bad",/^Not sent/.test(t));});},1500);
 const progOf=d=>{const l=lessonOf(d),M=(l.mastery||[]).length,m=(l.mastery||[]).filter(([id])=>S.ans[id]).length,n=(S.nsteps||{})[d]||0,st=(S.step||{})[d]||0,any=Object.entries(S.ans).some(([id,a])=>a.day===d&&!/^teach-/.test(id));if(!any&&!st)return null;return {m,M,st:st+1,n,f:((n?(st+1)/n:0)+(M?m/M:1))/2};};
 const mastered=d=>(lessonOf(d).mastery||[]).every(([id])=>S.ans[id]);
@@ -617,7 +651,7 @@ function signIn(){
   <p class="note" style="margin:0">Started on another device and linked Google? <button type="button" class="linkish" id="gin">Continue with Google</button></p></form></div></div></div>`;
   $("gin").onclick=async()=>{if(!(window.KLFB&&KLFB.ready))return toast("Can't reach the internet right now. Try again in a moment.");const r=await KLFB.googleSignIn();if(r==="cancel")return;if(S.name)route();else toast("No saved progress on that Google account yet. Type your name to start.");};
   $("cl").onchange=()=>{const o=!$("cl").value;$("clow").hidden=!o;$("clo").required=o;if(o)$("clo").focus();};
-  const start=(n,c,fresh)=>{S.name=n;S.cls=c;save();route();if(fresh&&window.KLFB&&KLFB.saveName)KLFB.saveName(n,c);};
+  const start=(n,c,fresh)=>{S.name=n;S.cls=c;save();route();if(window.KLFB&&KLFB.ready)KLFB.flush();if(fresh&&window.KLFB&&KLFB.saveName)KLFB.saveName(n,c);};
   $("si").onsubmit=async e=>{e.preventDefault();const n=$("nm").value.trim().replace(/\s+/g," ");if(!n)return;const c=$("cl").value||$("clo").value.trim();if(!c)return;
     /* has someone with this exact name and class already started (on another phone or computer)? Only a yes or no comes back: the class list stays private */
     const b=$("si").querySelector(".go");b.disabled=true;b.textContent="One moment…";
@@ -759,7 +793,7 @@ function hub(){
   }).join("");
   const grew=done>(S.leavesSeen||0);
   $("app").innerHTML=`<section class="band hubband"><div class="wrap">${bush(done,grew)}<p class="kick">Hi ${esc(S.name.split(" ")[0])} · ${esc(S.cls)}</p><h1>Kevin's Lunch</h1><p>${st>1?`${st} days in a row. Keep it going!`:done?"Every lesson you finish makes January easier.":"About 40 minutes a day. You can do this."}</p>
-  <p class="note svb" style="margin:6px 0 0;color:inherit;opacity:.9"></p><div class="stats"><div><b>${done} / ${ALL.length}</b><span>lessons done</span></div><div><b>${st}</b><span>day streak</span></div><div><b>${total}</b><span>points</span></div><div><b>${fmtT(time)}</b><span>studied</span></div></div></div></section>
+  <p class="note svb" style="margin:6px 0 0;color:inherit;opacity:.9"></p><p style="margin:0"><a href="#sync" class="synclink">Is my work reaching Mr. Legall? Check now</a></p><div class="stats"><div><b>${done} / ${ALL.length}</b><span>lessons done</span></div><div><b>${st}</b><span>day streak</span></div><div><b>${total}</b><span>points</span></div><div><b>${fmtT(time)}</b><span>studied</span></div></div></div></section>
   <div class="wrap sec"><div id="notebox"></div><div id="gbox"></div><div id="prelim"><div class="unrow"><button class="unhide" id="unhide" hidden aria-label="Bring back the cards you swiped away" title="Bring them back!"><i class="zan" aria-hidden="true"></i><span class="ubadge"></span></button></div>${bonusCard()}${todayCard()}</div><p class="note">Each lesson shows the points you earned out of the points it offers. Points come from correct first answers, from making predictions, and from checking your own writing. Questions you miss come back in a later warm-up as a second chance, and warm-up points are bonus points. Finish every step to complete a lesson. Weekends and holidays never break your streak.</p><ol class="route">${stops}${bonusStop()}${journeyStop()}</ol></div>${calHTML().html}`;
   if(allDone()&&!S.journeySeen){S.journeySeen=today();save();setTimeout(()=>{location.hash="#journey";},700);}
   noteCard();gCard();prelim();calBind();
@@ -870,14 +904,60 @@ function route(){
   document.documentElement.style.removeProperty("--tone");
   cur=null;teacherBar();
   if(location.hash==="#class"&&S.teacher)return classView();
+  if(location.hash==="#sync")return syncView();
   if(!S.name)return signIn();
   if(location.hash==="#journey"&&(allDone()||preview()))return journeyView();
   const gm=location.hash.match(/^#glossary(?:-(\d+))?$/);if(gm)return glossView(gm[1]?+gm[1]:0);
   if(sabbath())return sabbathView();
   const m=location.hash.match(/^#day-(\d+)(?:~(.+))?$/);
-  if(m){const l=ALL.find(x=>x.day===+m[1]);if(l&&l.ready&&open(l)){lesson(l,m[2]&&decodeURIComponent(m[2]));return nag(l);}}
+  if(m){const l=ALL.find(x=>x.day===+m[1]);if(l&&l.ready&&open(l)){S.lastOpen=today();lesson(l,m[2]&&decodeURIComponent(m[2]));return nag(l);}}
   S.lastOpen=today();hub();nag();
 }
+/* ---------- sync check (Andrew, 31 Dec): does this student's work reach Mr. Legall? ----------
+   KLFB.check() saves everything, then reads the record back from the server, so "yes" means the server really has it.
+   The result goes to the class dashboard by itself when it can. The WhatsApp button works even when saving does not. */
+const lostN=(m,logs)=>Math.max(0,logs.reduce((a,g)=>a+(g.questionsAttempted||0),0)-ansN(m.st||{}));
+function deviceName(){const u=navigator.userAgent,m=(re,f)=>{const x=u.match(re);return x?f(x):"";};
+  const os=/iPhone|iPad|iPod/.test(u)?(/iPad/.test(u)?"iPad":"iPhone")+m(/OS (\d+)/,x=>" (iOS "+x[1]+")"):/Android/.test(u)?"Android"+m(/Android (\d+)/,x=>" "+x[1]):/CrOS/.test(u)?"Chromebook":/Windows/.test(u)?"Windows computer":/Macintosh/.test(u)?(navigator.maxTouchPoints>1?"iPad":"Mac"):"Other device";
+  const br=/FBAN|FBAV|Instagram|WhatsApp|; wv\)/.test(u)?"a page inside another app":/SamsungBrowser/.test(u)?"Samsung Internet":/OPR|Opera/.test(u)?"Opera":/Edg/.test(u)?"Edge":/Firefox|FxiOS/.test(u)?"Firefox":/CriOS|Chrome/.test(u)?"Chrome":/Safari/.test(u)?"Safari":"another browser";
+  return os+", "+br;}
+const ansN=st=>Object.keys(st.ans||{}).filter(id=>!/^teach-/.test(id)).length;
+const doneL=st=>Object.keys(st.done||{}).filter(d=>st.done[d]).map(Number).sort((a,b)=>a-b);
+const doneTxt=ds=>ds.length?"lessons finished: "+ds.map(d=>d===12?"Bonus":d).join(", "):"no lessons finished";
+const ansTxt=n=>n+(n===1?" answer":" answers");
+const when=t=>t?new Date(t).toLocaleString("en-TT",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"}):"never";
+const lastSaved=()=>{try{return +localStorage.getItem("kl.savedAt")||0;}catch(e){return 0;}};
+function deviceInfo(){let store=true;try{localStorage.setItem("kl.t","1");localStorage.removeItem("kl.t");}catch(e){store=false;}
+  return {at:Date.now(),device:deviceName(),answers:ansN(S),done:doneL(S),lastAns:Math.max(0,...Object.values(S.ans).map(a=>a.at||0)),savedAt:lastSaved(),store};}
+const SYNCWHY={offline:"This device has no internet right now.",load:"The part of the app that sends work could not load.",signin:"The app could not connect this device to Mr. Legall's class.",slow:"The connection was too slow or was blocked.",refused:"The server did not accept the save."};
+function syncText(i,r){return ["Kevin's Lunch check for Mr. Legall",r.ok?"✅ Work IS reaching you":!S.name?"⚠️ Not signed in on this browser":"❌ Work is NOT reaching you",
+  S.name?`Name: ${S.name} (${S.cls||"no class"})`:"Name: (please type your name here)",
+  `Checked: ${when(i.at)}`,`On this device: ${ansTxt(i.answers)}, ${doneTxt(i.done)}`,
+  i.lastAns?`Last answer: ${when(i.lastAns)}`:"",r.ok?`On your dashboard: ${ansTxt(r.answers)}, ${doneTxt(r.done)}`:i.savedAt?`Last save confirmed: ${when(i.savedAt)}`:"",
+  `Device: ${i.device}`,i.store?"":"This browser is not allowed to keep saved work",r.id?`Record: ${r.id}`:"",
+  r.ok||!S.name?"":`Reason: ${SYNCWHY[r.why]||r.why}${r.code?" ["+r.code+"]":""}`].filter(Boolean).join("\n");}
+async function syncView(){cur=null;refreshBar();
+  const head=t=>`<section class="band"><div class="wrap"><p class="kick">Check</p><h1>${t}</h1></div></section>`,back=`<p><a class="btn ghost" href="#">${S.name?"Back to the route":"Sign in"}</a></p>`;
+  $("app").innerHTML=head("Checking…")+`<div class="wrap sec"><div class="card" role="status"><p>Sending your work to Mr. Legall and asking the server if it arrived. This can take up to half a minute.</p></div></div>`;window.scrollTo(0,0);
+  const i=deviceInfo();let r;
+  if(!S.name)r={ok:false,why:"noname"};
+  else if(!(await (async()=>{for(let k=0;k<100&&!(window.KLFB&&KLFB.check);k++)await new Promise(z=>setTimeout(z,100));return window.KLFB&&KLFB.check;})()))r={ok:false,why:navigator.onLine===false?"offline":"load",code:"module"};
+  else try{r=await KLFB.check(i);}catch(e){console.warn(e);r={ok:false,why:"slow",code:e&&(e.code||e.message)||""};}
+  if(location.hash!=="#sync")return;
+  i.savedAt=lastSaved();
+  const txt=syncText(i,r),other="If you did lessons before, you probably used a different browser or device. Open Kevin's Lunch there and tap this check again.";
+  const title=r.ok?(i.answers?"Yes, Mr. Legall has your work":"Connected, but no answers here"):!S.name?"You're not signed in here":"Not reaching Mr. Legall yet";
+  const body=r.ok?(i.answers?`<p>The server confirmed it just now: <b>${ansTxt(r.answers)}</b>, ${esc(doneTxt(r.done))}.</p><p>Mr. Legall can see this check on his dashboard. You don't have to send anything else unless he asks.</p>`
+      :`<p>This browser can reach Mr. Legall, but it has no answers saved in it. ${other}</p>`)
+    :!S.name?`<p>This browser has no name and no work saved in it. ${other}</p><p>If this is your first time, sign in with your name to start.</p>`
+    :`<p>${i.store?"<b>Your work is safe on this device:</b>":"<b>This browser is not keeping your work, so please don't close this page yet.</b> You have"} ${ansTxt(i.answers)}, ${esc(doneTxt(i.done))}. Some of it may not have been sent.</p><p>${esc(SYNCWHY[r.why]||"")}</p>
+      <ol><li><b>Send Mr. Legall the message below</b> so he knows you did the work.</li><li>Then try a different Wi-Fi or mobile data, and turn off any VPN, ad blocker or data saver.</li><li>Tap "Check again".</li></ol><p><b>Please don't clear your browser history or data.</b> Your unsent work is stored there.</p>`;
+  $("app").innerHTML=head(title)+`<div class="wrap sec"><div class="card" role="status">${body}</div>
+  <div class="card"><h3 style="margin-top:0">Message for Mr. Legall</h3><p class="note" style="margin:0">This is everything it says. WhatsApp will ask you who to send it to: choose Mr. Legall.</p><div class="synctx" id="sytx">${esc(txt)}</div>
+  <div class="btnrow" style="margin:0;display:flex;flex-wrap:wrap;gap:8px"><a class="btn" id="syWa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(txt)}">Send on WhatsApp</a><button class="btn ghost" id="syCp">Copy the message</button><button class="btn ghost" id="syAg">Check again</button></div></div>${back}</div>`;
+  $("syCp").onclick=async()=>{try{await navigator.clipboard.writeText(txt);toast("Copied. Paste it in a message to Mr. Legall.");}catch(e){const g=getSelection();g.removeAllRanges();const n=document.createRange();n.selectNodeContents($("sytx"));g.addRange(n);toast("Press and hold the message to copy it.");}};
+  /* if the sending part never loaded, only opening the page again can load it */
+  $("syAg").onclick=()=>{if(r.why==="load")location.reload();else syncView();};}
 /* ---------- class dashboard (teacher) and notes from Mr. Legall ----------
    KLCloud is the one place that talks to storage. Today it uses this device only (your own progress plus sample students).
    When Firebase is connected, these four functions read and write Firebase instead; nothing else changes. */
@@ -964,6 +1044,8 @@ function judge(s){const t=realDay(),due=L.filter(l=>!l.bonus&&l.date<=t),doneN=d
   const gap=s.last?Math.round((parse(t)-parse(s.last))/864e5):null;const pts=Object.values(s.days).reduce((a,d)=>a+(d.pts||0),0),max=Object.values(s.days).reduce((a,d)=>a+(d.max||0),0),pc=max?Math.round(pts/max*100):0,time=Object.values(s.days).reduce((a,d)=>a+(d.time||0),0);
   const flags=[];if(!s.last)flags.push(["Not started yet","bad"]);else if(gap>=3)flags.push(["Not seen for "+gap+" days","bad"]);
   if(behind>=2)flags.push(["Behind by "+behind+" lessons","bad"]);else if(behind===1)flags.push(["1 lesson to catch up","mid"]);
+  /* reached the last step, but a must-do question is not answered: the student thinks it is done */
+  L.concat(BON||[]).forEach(l=>{const d=s.days[l.day];if(d&&!d.done&&d.end&&(d.left||[]).length)flags.push([`Reached the end of ${l.bonus?"the bonus day":"Day "+l.day}, ${d.left.length} thing${d.left.length>1?"s":""} left`,"mid"]);});
   if(s.streak>=3)flags.push([s.streak+"-day streak","good"]);if(doneN&&pc>=80)flags.push(["Strong scores","good"]);if(doneN&&pc&&pc<55)flags.push(["Low scores: may need help","mid"]);
   const praise=[];const lastDone=due.filter(l=>s.days[l.day]&&s.days[l.day].done).pop();
   if(lastDone)praise.push(`you finished Day ${lastDone.day}, ${lastDone.title}`);if(s.streak>=2)praise.push(`you are on a ${s.streak}-day streak`);if(pc>=75&&doneN)praise.push(`you earned ${pc}% of the points so far`);if(s.cleared)praise.push(`you went back and got ${s.cleared} missed question${s.cleared>1?"s":""} right`);
@@ -1128,11 +1210,11 @@ async function dataBook(J){const t=realDay(),due=L.filter(l=>!l.bonus&&l.date<=t
     chk.push([st[0],st[1],s.name,s.cls,xWhen(sv),sv?xDays(sv):"",s.last||"",j.doneN,j.due.length,j.behind,cur?`Day ${cur.day}, step ${(d.step||0)+1}${d.nsteps?" of "+d.nsteps:""}`:"",recs(x).length,recs(x).reduce((a,m)=>a+(m.sessions||0),0)||""]);});
   chk.push([]);chk.push(["","Most recent save from any student: "+(xWhen(lastSaveAny)||"none")+". If this is recent, the server is working; a quiet student is then quiet on their own device (not studying, no internet, or a cleared browser that started a new record)."]);
   /* 2. one row per student */
-  const stu=[["Student","Class","Lessons done","Lessons open so far","Behind by","Points","Points possible","Score %","Minutes (all lessons)","Questions answered (first tries)","Right first try","Wrong first try","Still to get right","Missed then got right","Streak","Last opened","Last saved to server","Replies to notes","Needs help reply"]];
+  const stu=[["Student","Class","Lessons done","Lessons open so far","Behind by","Points","Points possible","Score %","Minutes (all lessons)","Questions answered (first tries)","Right first try","Wrong first try","Still to get right","Missed then got right","Streak","Last opened","Last saved to server","Replies to notes","Needs help reply","Answers the server counted but the record no longer holds"]];
   rows.forEach(x=>{const s=x.s,j=x.j,pts=Object.values(s.days).reduce((a,d)=>a+(d.pts||0),0),max=Object.values(s.days).reduce((a,d)=>a+(d.max||0),0),first={};
     recs(x).forEach(m=>Object.entries(((m.st||{}).ans)||{}).forEach(([id,a])=>{if(isWarm(id))return;if(!first[id]||(a.at||1e15)<(first[id].at||1e15))first[id]=a;}));
     const fa=Object.values(first),reps=Object.values(s.replies||{});
-    stu.push([s.name,s.cls,j.doneN,j.due.length,j.behind,pts,max,max?Math.round(pts/max*100):"",Math.round(j.time/60),fa.length||(s.right||0)+(s.wrong||0),fa.length?fa.filter(a=>a.ok).length:(s.right||0),fa.length?fa.filter(a=>a.ok===false).length:(s.wrong||0),(s.missed||[]).length,s.cleared||0,s.streak||0,s.last||"",xWhen(saved(x)),reps.length,reps.some(r=>r.kind==="help")?"YES":""]);});
+    stu.push([s.name,s.cls,j.doneN,j.due.length,j.behind,pts,max,max?Math.round(pts/max*100):"",Math.round(j.time/60),fa.length||(s.right||0)+(s.wrong||0),fa.length?fa.filter(a=>a.ok).length:(s.right||0),fa.length?fa.filter(a=>a.ok===false).length:(s.wrong||0),(s.missed||[]).length,s.cleared||0,s.streak||0,s.last||"",xWhen(saved(x)),reps.length,reps.some(r=>r.kind==="help")?"YES":"",recs(x).reduce((a,m)=>a+lostN(m,logs[m.sid]||[]),0)]);});
   /* 3. one row per student per lesson */
   const les=[["Student","Class","Day","Lesson","Lesson date","Status","Finished on","Finished on time?","Points","Points possible","Score %","Minutes","Step reached","Steps in lesson","Still to do"]];
   rows.forEach(x=>{const s=x.s;L.concat(window.BONUS?[window.BONUS]:[]).filter(l=>l.date<=t||s.days[l.day]).forEach(l=>{const d=s.days[l.day];
@@ -1152,7 +1234,7 @@ async function dataBook(J){const t=realDay(),due=L.filter(l=>!l.bonus&&l.date<=t
   /* 7. raw records (one per device sign-in) */
   const raw=[["Student (as typed)","Class","Shown under","Record id","Last saved to server","App visits","Last opened (device date)","Lessons done on this record"]];
   rows.forEach(x=>recs(x).forEach(m=>raw.push([m.name,m.cls,x.s.name,m.sid,xWhen(m.saved),m.sessions||"",m.last||"",Object.values(m.days||{}).filter(d=>d.done).length])));
-  return xBook([{name:"Who to check on",rows:chk,widths:[10,48,22,9,18,10,14,9,9,9,18,10,10]},{name:"Students",rows:stu,widths:[22,9,9,9,9,9,9,9,10,12,10,10,10,10,8,13,18,9,9]},{name:"Lessons",rows:les,widths:[22,9,6,34,11,11,12,18,8,8,8,8,8,8,40]},{name:"Daily activity",rows:act,widths:[22,9,12,10,12,12]},{name:"Every answer",rows:ans,widths:[22,9,6,14,22,8,7,17,80]},{name:"Still to get right",rows:mis,widths:[22,9,6,14,80]},{name:"Records",rows:raw,widths:[22,9,22,30,18,9,14,10]}]);}
+  return xBook([{name:"Who to check on",rows:chk,widths:[10,48,22,9,18,10,14,9,9,9,18,10,10]},{name:"Students",rows:stu,widths:[22,9,9,9,9,9,9,9,10,12,10,10,10,10,8,13,18,9,9,16]},{name:"Lessons",rows:les,widths:[22,9,6,34,11,11,12,18,8,8,8,8,8,8,40]},{name:"Daily activity",rows:act,widths:[22,9,12,10,12,12]},{name:"Every answer",rows:ans,widths:[22,9,6,14,22,8,7,17,80]},{name:"Still to get right",rows:mis,widths:[22,9,6,14,80]},{name:"Records",rows:raw,widths:[22,9,22,30,18,9,14,10]}]);}
 /* ---------- weekend summary pack (Andrew, 18 Dec): one zip with a "my week" hype card per student, ready-to-paste messages, and a detailed teacher report ---------- */
 const TEASE={6:"Why does Grandma's doctor tell her to cut the salt? Osmosis has the answer.",7:"Follow Kevin's lunch from the first bite all the way into his blood.",8:"How does a dasheen leaf make food out of air, water and light?",9:"Who eats who in Grandma's garden, and where does all that energy go?",10:"Meet the tiny helpers that make digestion fast.",11:"What happens to the helpers when it gets too hot, too sour or too crowded?"};
 function weekOf(t){const ls=L.filter(l=>!l.bonus),due=ls.filter(l=>l.date<=t),wk=(due[due.length-1]||ls[0]).week,days=ls.filter(l=>l.week===wk),next=ls.find(l=>l.date>t);
@@ -1302,11 +1384,14 @@ async function detail({s,j}){const box=$("sdetail"),first=esc(s.name.split(" ")[
   const rep=k=>{const r=reps[k];return r?`<div class="rep${r.kind==="help"?" help":""}">${newKeys.includes(k)?'<span class="flag bad">New</span> ':""}${replyHTML(r)} <small>(${short(r.at.slice(0,10))})</small></div>`:"";};
   const others=live?(classView.J||[]).map(x=>x.s).filter(o=>o.sid!==s.sid&&!o.demo):[],nn=normName(s.name);
   others.sort((a,b)=>((normName(b.name)===nn)-(normName(a.name)===nn))||((b.cls===s.cls)-(a.cls===s.cls))||(a.name>b.name?1:-1));
+  /* the server counts every answer as it arrives, one by one. If it counted more than the record holds, some answers were lost or replaced later */
+  const lost={};if(live)await Promise.all(ms.map(async m=>{lost[m.sid]=lostN(m,await KLFB.logs(m.sid));}));
+  const syncRow=m=>{const c=m.check,n=ansN(m.st||{});return `<li>Last save received: <b>${m.saved?when(m.saved):"never"}</b>, with ${ansTxt(n)}, ${esc(doneTxt(doneL(m.st||{})))} <small>(record ${esc(m.sid.slice(0,6))})</small>${c?`<br><small>Check sent ${when(c.at)} from ${esc(c.device||"?")}: ${ansTxt(+c.answers||0)} on the device${(+c.answers||0)>n?', <b style="color:var(--mango)">more than you have here</b>':""}.</small>`:""}${lost[m.sid]>3?`<br><b style="color:var(--mango)">About ${ansTxt(lost[m.sid])} reached the server but ${lost[m.sid]===1?"is":"are"} no longer in this record.</b> <small>Ask ${first} to open Kevin's Lunch on the device they used, in every tab they left open: anything still there is put back by itself.</small>`:""}</li>`;};
   box.innerHTML=`<div class="card" style="margin-top:16px"><h2 style="margin-top:0">${esc(s.name)} <small style="font-size:15px;color:var(--soft)">${esc(s.cls)}</small></h2>
   ${ms.length>1?`<p class="note" style="margin-top:0">${ms.length} records grouped as one student. Scores count only the first try at each question.</p>`:""}
   ${Object.keys(reps).length?`<h3>Replies from ${first}</h3><ul class="replies">${Object.entries(reps).sort((a,b)=>((b[1].kind==="help")-(a[1].kind==="help"))||(a[1].at<b[1].at?1:-1)).map(([k,r])=>`<li>${rep(k)}<small>To your note: “${esc(r.note||"")}”</small></li>`).join("")}</ul>`:""}
   <div style="overflow-x:auto"><table class="tbl"><tr><th>Lesson</th><th>Status</th><th>Points</th><th>Time</th></tr>${j.due.map(l=>{const d=s.days[l.day];return `<tr><th>Day ${l.day}: ${esc(l.title)}</th><td>${d&&d.done?"Done "+short(d.done):d?"Started (step "+(d.step+1)+(d.nsteps?" of "+d.nsteps:"")+")"+(d.left&&d.left.length?`<br><small class="why">Not done yet: ${d.left.length} thing${d.left.length>1?"s":""} left (${d.left.map(esc).join("; ")})</small>`:d.left&&!d.end?'<br><small class="why">Everything answered, but has not reached the last step</small>':""):"Not started"}</td><td>${d?d.pts+(d.max?" / "+d.max:""):"–"}</td><td>${d?fmtT(d.time):"–"}</td></tr>`;}).join("")}</table></div>
-  <h3>Questions still to get right</h3>${s.missed.length?`<ul>${s.missed.map(m=>`<li><b>Day ${m.day}:</b> ${esc(m.q)}…</li>`).join("")}</ul><p class="note">These come back to the student as second chances in their warm-ups. If the same idea keeps coming up, it may be worth a word in class.</p>`:"<p>None right now.</p>"}
+  ${live?`<h3>Is ${first}'s work reaching you?</h3><ul>${ms.map(syncRow).join("")}</ul><p class="note">If ${first} says there is more, ask them to tap "Check my work is reaching Mr. Legall" at the bottom of Kevin's Lunch and send you the message. If its record code is not listed here, they are on another browser or typed another name.</p>`:""}<h3>Questions still to get right</h3>${s.missed.length?`<ul>${s.missed.map(m=>`<li><b>Day ${m.day}:</b> ${esc(m.q)}…</li>`).join("")}</ul><p class="note">These come back to the student as second chances in their warm-ups. If the same idea keeps coming up, it may be worth a word in class.</p>`:"<p>None right now.</p>"}
   <h3>Update for ${first}'s parents</h3><p class="note" style="margin-top:0">Always current when you open this page. It shows effort only: no scores and no wrong answers.</p>
   <textarea id="prt" readonly rows="9" style="width:100%;font:inherit;font-size:16px;padding:10px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink)">${esc(parentReport(s,j))}</textarea>
   <p><button class="btn gold" id="prc">Copy for WhatsApp</button></p>
@@ -1382,7 +1467,7 @@ function teacherBar(){
     if(S.nsteps&&S.nsteps[d])S.step[d]=S.nsteps[d]-1;
     const need=maxDay(d)-ptsRaw(d);if(need>0)record("teach-"+d+"-"+Date.now(),d,true,need);else{tryDone(d);save();}
     route();};
-  $("tReset").onclick=()=>{try{localStorage.removeItem("kl.lab4");}catch(e){}S.ans={};S.time={};S.review=[];S.done={};S.step={};S.drafts={};save();location.hash="";route();};
+  $("tReset").onclick=()=>{try{localStorage.removeItem("kl.lab4");}catch(e){}S.ans={};S.time={};S.review=[];S.done={};S.step={};S.drafts={};S.twice=[];S.wipe=Date.now();save();location.hash="";route();};
 }
 $("tBtn").onclick=()=>{
   if(S.teacher){S.teacher=false;S.fakeToday="";S.allOpen=false;save();$("tForm").innerHTML="";location.hash="";route();return;}
@@ -1392,14 +1477,14 @@ $("tBtn").onclick=()=>{
 };
 /* bridge for the Firebase module below */
 window.KL={get S(){return S;},replaceS(n){for(const k of Object.keys(S))delete S[k];Object.assign(S,n);S.ans=S.ans||{};S.time=S.time||{};S.review=S.review||[];S.twice=S.twice||[];S.done=S.done||{};S.step=S.step||{};saveLocal();},
-  summary,streak,saveLocal,route,toast,ymd,normName:n=>normName(n),onHub:()=>!!$("notebox"),refreshHub(){noteCard();gCard();}};
+  summary,streak,saveLocal,joinIn,route,toast,ymd,normName:n=>normName(n),onHub:()=>!!$("notebox"),refreshHub(){noteCard();gCard();}};
 window.addEventListener("hashchange",route);
 /* study time counts only while the student is active: it stops 2 minutes after the last tap, scroll or key, and starts again when they come back.
    S.am keeps the active seconds per minute for each lesson, so the same minute on two devices is counted once when records are grouped. */
 let lastAct=Date.now();const act=()=>{lastAct=Date.now();};["pointerdown","keydown","scroll","wheel","touchstart","input"].forEach(ev=>window.addEventListener(ev,act,{passive:true,capture:true}));
-setInterval(()=>{if(cur&&document.visibilityState==="visible"&&Date.now()-lastAct<120000){S.time[cur.day]=(S.time[cur.day]||0)+5;dayLog().s+=5;
+setInterval(()=>{if(cur&&document.visibilityState==="visible"&&Date.now()-lastAct<120000){S.time[cur.day]=(S.time[cur.day]||0)+5;dayLog().s+=5;S.lastOpen=today();
   const m=Math.floor(Date.now()/60000);S.am=S.am||{};const a=S.am[cur.day]=S.am[cur.day]||{};a[m]=Math.min(60,(a[m]||0)+5);if(S.time[cur.day]%30===0)save();}},5000);
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")save();else act();});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")save();else{act();pullDisk();if(!cur&&$("notebox"))route();}});
 route();
 }
 </script>
@@ -1429,6 +1514,7 @@ const KLFB = window.KLFB = {
   who: () => user ? (user.isAnonymous ? "Signed in anonymously" : "Signed in as " + (user.email || "Google user")) : "Not signed in",
   queue() { KLFB.rev = (KLFB.rev || 0) + 1; KLFB.state = 'saving'; KLFB.since = KLFB.since || Date.now(); clearTimeout(timer); timer = setTimeout(push, 4000); },
   flush() { clearTimeout(timer); return push(); },
+  check,
   students, sendNote, notesFor, markRead, deleteNote, reply, replySeen, setGroup, linkGoogle, googleSignIn, signOut,
   findName, saveName, claim, backfillNames,
   async logs(sid) { try { const q = await F.getDocs(F.collection(db, "students", sid, "dailyLogs")); return q.docs.map(d => ({ date: d.id, ...d.data() })); } catch (e) { console.warn(e); return []; } },
@@ -1470,31 +1556,72 @@ async function boot() {
     A = au; F = fs;
     const fbApp = app.initializeApp(firebaseConfig);
     auth = A.getAuth(fbApp);
-    try { db = F.initializeFirestore(fbApp, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); }
+    try { db = F.initializeFirestore(fbApp, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }), ignoreUndefinedProperties: true }); }
     catch (e) { db = F.getFirestore(fbApp); }                                    /* older browsers: no offline cache */
   } catch (e) { KLFB.failed = true; KLFB.err = "Firebase could not load (" + (e && e.message || e) + ")"; console.warn("Firebase could not load; progress stays on this device for now.", e); return; }
   A.onAuthStateChanged(auth, async u => {
-    if (!u) { try { await A.signInAnonymously(auth); } catch (e) { KLFB.failed = true; KLFB.err = "Sign-in failed (" + (e && e.code || e) + ")"; console.warn("Anonymous sign-in failed", e); } return; }
-    user = u;
-    adopting = adopt(u).then(() => pullGroup(u)); await adopting; adopting = null;
-    KLFB.ready = true;
-    push();
-    if (KL.onHub()) KL.refreshHub();
+    if (!u) return anonSignIn();
+    KLFB.ready = false; user = u; start(u);
   });
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") KLFB.flush(); });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") KLFB.flush(); else again(); });
+}
+/* open this account's record. If it has saved work online that could not be read (bad connection), wait and try again:
+   saving before reading could replace the online work with an emptier copy */
+async function start(u) {
+  let ok = false;
+  adopting = (async () => { ok = await adopt(u); if (ok) await pullGroup(u); })();
+  try { await adopting; } catch (e) { console.warn(e); } adopting = null;
+  if (user !== u) return;
+  if (!ok) { setTimeout(() => { if (user === u && !KLFB.ready && !adopting) start(u); }, 5000); return; }
+  KLFB.ready = true; KLFB.failed = false; KLFB.err = "";
+  push();
+  if (KL.onHub()) KL.refreshHub();
+}
+async function anonSignIn() {
+  try { await A.signInAnonymously(auth); return true; }
+  catch (e) { KLFB.failed = true; KLFB.err = "Sign-in failed (" + (e && e.code || e) + ")"; console.warn("Anonymous sign-in failed", e); return false; }
+}
+/* the internet came back, or the student came back to the page: try again whatever did not work the first time */
+function again() {
+  if (KLFB.failed && auth && !auth.currentUser) anonSignIn();
+  else if (KLFB.ready && KLFB.state !== "saved") push();
+}
+window.addEventListener("online", () => { if (KLFB.failed && !auth) { if (KL.onHub()) location.reload(); } else again(); });
+
+/* student: "is my work reaching Mr. Legall?" Save everything, leave a small check on the record, then read it back from the server */
+const within = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Object.assign(new Error("no answer"), { code: "no-answer" })), ms))]);
+async function check(info) {
+  const bad = (why, code) => ({ ok: false, why: navigator.onLine === false ? "offline" : why, code: String(code || "").slice(0, 120), id: user ? user.uid.slice(0, 6) : "" });
+  if (KLFB.failed && !auth) return bad("load", KLFB.err);
+  if (KLFB.failed && !auth.currentUser && !(await anonSignIn())) return bad("signin", KLFB.err);
+  for (let i = 0; i < 120 && !(KLFB.ready && user); i++) { if (KLFB.failed && !auth) return bad("load", KLFB.err); await new Promise(r => setTimeout(r, 100)); }
+  if (!KLFB.ready || !user) return bad(KLFB.failed ? "signin" : "slow", KLFB.err);
+  const S = KL.S, me = F.doc(db, "students", user.uid);
+  try {
+    await within(KLFB.flush(), 12000);
+    if (KLFB.state === "failed") return bad("refused", KLFB.err);
+    await within(F.setDoc(me, { displayName: String(S.name).slice(0, 40), classGroup: String(S.cls || "").slice(0, 20), syncCheck: info }, { merge: true }), 8000);
+    const x = (await within(F.getDocFromServer(me), 8000)).data() || {}, st = JSON.parse(x.state || "{}");
+    if (!x.syncCheck || x.syncCheck.at !== info.at) return bad("slow", "not-confirmed");
+    return { ok: true, id: user.uid.slice(0, 6), answers: Object.keys(st.ans || {}).filter(k => !/^teach-/.test(k)).length, done: Object.keys(st.done || {}).filter(d => st.done[d]).map(Number).sort((a, b) => a - b) };
+  } catch (e) { const c = e && (e.code || e.message) || ""; return bad(/permission|invalid|unauthenticated/.test(c) ? "refused" : "slow", c); }
 }
 
 /* when the signed-in account changes (first visit, Google sign-in on a new device), bring its saved progress here */
 async function adopt(u) {
   const S = KL.S;
-  if (S.sid === u.uid) return;
+  if (S.sid === u.uid) return true;
   let cloud = null;
   try { const snap = await F.getDoc(F.doc(db, "students", u.uid)); if (snap.exists() && snap.data().state) cloud = JSON.parse(snap.data().state); }
-  catch (e) { console.warn("Could not read saved progress", e); }
+  catch (e) {
+    console.warn("Could not read saved progress", e);
+    if (!(u.isAnonymous && Date.now() - Date.parse(u.metadata.creationTime) < 120000)) return false;   /* a brand-new ID has nothing online yet; any other might */
+  }
   const keep = { teacher: S.teacher, fakeToday: S.fakeToday, allOpen: S.allOpen, drafts: S.drafts || {} };
   const next = cloud ? merge(cloudState(S), cloud) : cloudState(S);
   KL.replaceS({ ...next, ...keep, sid: u.uid });
   firstPush = true;
+  return true;
 }
 
 /* ---- the same student on more than one device ----
@@ -1509,7 +1636,7 @@ const nameKey = async (n, c) => {
 async function online(ms = 6000) { for (let i = 0; i < ms / 100 && !KLFB.failed && !(KLFB.ready && user); i++) await new Promise(r => setTimeout(r, 100)); return !!(KLFB.ready && user); }
 async function findName(n, c) {
   if (!(await online()) || !user.isAnonymous) return null;
-  try { const s = await F.getDoc(F.doc(db, "names", await nameKey(n, c))); return s.exists() ? s.data().uid || null : null; }
+  try { const s = await within(F.getDoc(F.doc(db, "names", await nameKey(n, c))), 5000); return s.exists() ? s.data().uid || null : null; }
   catch (e) { console.warn("Name check skipped", e); return null; }
 }
 async function saveName(n, c) {
@@ -1553,7 +1680,10 @@ async function claim(gid, n, c) {
 /* every visit: a device that joined with "Yes, that's me" picks up what was done on the first device.
    Records Mr. Legall grouped himself are only linked on the dashboard: their saved work is never changed. */
 async function pullGroup(u) {
-  try { const me = await F.getDoc(F.doc(db, "students", u.uid)); const g = me.exists() && me.data().linkedAt && me.data().groupId;
+  try { const me = await F.getDoc(F.doc(db, "students", u.uid));
+    /* the online copy may hold work this device lost: put it back before anything is sent */
+    if (me.exists() && me.data().state) { try { KL.joinIn(JSON.parse(me.data().state)); KL.saveLocal(); } catch (e) { console.warn(e); } }
+    const g = me.exists() && me.data().linkedAt && me.data().groupId;
     if (g && g !== u.uid) { const p = await readRecord(g); if (p) absorb(p.st); } }
   catch (e) { /* not linked, or not allowed: nothing to do */ }
 }
@@ -1563,29 +1693,41 @@ async function push() {
   if (!KLFB.ready || !user || adopting) return;
   const S = KL.S;
   if (!S.name) return;                                                          /* nothing to save before the student gives their name */
-  const rev0 = KLFB.rev || 0, uid = user.uid, batch = F.writeBatch(db), now = F.serverTimestamp();
+  const rev0 = KLFB.rev || 0, uid = user.uid, now = F.serverTimestamp(), first = firstPush, marks = {};
+  KLFB.state = 'saving'; KLFB.since = KLFB.since || Date.now();                  /* "saved" is only said once the server confirms */
   S.dsync = S.dsync || {};
-  for (const [date, d] of Object.entries(S.daily || {})) {
-    const was = S.dsync[date] || { q: 0, c: 0, s: 0 };
-    const dq = d.q - was.q, dc = d.c - was.c, dm = Math.floor(d.s / 60) - Math.floor(was.s / 60);
-    if (dq <= 0 && dc <= 0 && dm <= 0 && S.dsync[date]) continue;
-    batch.set(F.doc(db, "students", uid, "dailyLogs", date), {
-      date, minutesStudied: F.increment(Math.max(0, dm)), questionsAttempted: F.increment(Math.max(0, dq)),
-      questionsCorrect: F.increment(Math.max(0, dc)), toolsUsed: F.arrayUnion(TOOL), lastUpdated: now
-    }, { merge: true });
-    S.dsync[date] = { ...d };
+  try {
+    const batch = F.writeBatch(db);
+    for (const [date, d] of Object.entries(S.daily || {})) {
+      const was = S.dsync[date] || { q: 0, c: 0, s: 0 };
+      const dq = d.q - was.q, dc = d.c - was.c, dm = Math.floor(d.s / 60) - Math.floor(was.s / 60);
+      if (dq <= 0 && dc <= 0 && dm <= 0 && S.dsync[date]) continue;
+      batch.set(F.doc(db, "students", uid, "dailyLogs", date), {
+        date, minutesStudied: F.increment(Math.max(0, dm)), questionsAttempted: F.increment(Math.max(0, dq)),
+        questionsCorrect: F.increment(Math.max(0, dc)), toolsUsed: F.arrayUnion(TOOL), lastUpdated: now
+      }, { merge: true });
+      marks[date] = { was: S.dsync[date], now: { ...d } };
+    }
+    const sum = KL.summary(); delete sum.you; delete sum.sid;
+    for (const date in marks) S.dsync[date] = marks[date].now;
+    const rec = {
+      displayName: String(S.name).slice(0, 40), classGroup: String(S.cls || "").slice(0, 20),
+      currentStreak: KL.streak(), lastActiveDate: KL.ymd(new Date()), updatedAt: now,
+      summary: sum, state: JSON.stringify(cloudState(S))
+    };
+    if (first) rec.totalSessions = F.increment(1);
+    batch.set(F.doc(db, "students", uid), rec, { merge: true });
+    KL.saveLocal();
+    firstPush = false;
+    await batch.commit();
+    try { localStorage.setItem("kl.savedAt", Date.now()); } catch (e) {}
+    if ((KLFB.rev || 0) === rev0) { KLFB.state = 'saved'; KLFB.since = 0; }
+  } catch (e) {
+    /* refused: nothing reached the server, so today's counts are put back to be sent next time */
+    if (uid === KL.S.sid && KL.S.dsync) for (const date in marks) if (JSON.stringify(KL.S.dsync[date]) === JSON.stringify(marks[date].now)) { if (marks[date].was) KL.S.dsync[date] = marks[date].was; else delete KL.S.dsync[date]; }
+    if (first) firstPush = true;
+    KLFB.state = 'failed'; KLFB.err = "Save refused (" + (e && (e.code || e.message) || e) + ")"; console.warn("Online save failed; it stays on this device", e);
   }
-  const sum = KL.summary(); delete sum.you; delete sum.sid;
-  const rec = {
-    displayName: String(S.name).slice(0, 40), classGroup: String(S.cls || "").slice(0, 20),
-    currentStreak: KL.streak(), lastActiveDate: KL.ymd(new Date()), updatedAt: now,
-    summary: sum, state: JSON.stringify(cloudState(S))
-  };
-  if (firstPush) rec.totalSessions = F.increment(1);
-  batch.set(F.doc(db, "students", uid), rec, { merge: true });
-  KL.saveLocal();
-  firstPush = false;
-  try { await batch.commit(); if ((KLFB.rev || 0) === rev0) { KLFB.state = 'saved'; KLFB.since = 0; } } catch (e) { KLFB.state = 'failed'; console.warn("Online save failed; it stays on this device", e); }
 }
 
 /* ---- teacher: whole class (only works for the Gmail named in the Firebase rules) ---- */
@@ -1596,7 +1738,7 @@ async function students() {
       const x = d.data(), s = x.summary || {};
       let st = null; try { st = x.state ? JSON.parse(x.state) : null; } catch (e) {}
       return { days: {}, missed: [], streak: 0, last: "", cleared: 0, reports: 0, ...s, sid: d.id, name: x.displayName || "(no name)", cls: x.classGroup || "", you: d.id === user.uid,
-        groupId: x.groupId || "", replies: x.replies || {}, replySeen: x.replySeen || {}, st,
+        groupId: x.groupId || "", replies: x.replies || {}, replySeen: x.replySeen || {}, st, check: x.syncCheck || null,
         saved: x.updatedAt && x.updatedAt.toDate ? x.updatedAt.toDate().toISOString() : "", sessions: x.totalSessions || 0 };
     });
     return { list, live: true };
