@@ -906,20 +906,33 @@ const KLCloud={
   /* delete every copy of one note (all of the student's records, so it leaves every device) */
   async deleteNote(copies){for(const {sid,id} of copies){if(window.KLFB&&KLFB.ready&&!/^demo-/.test(sid))await KLFB.deleteNote(sid,id);else{const all=JSON.parse(localStorage.getItem(NOTEKEY)||"{}");all[sid]=(all[sid]||[]).filter(n=>n.id!==id);localStorage.setItem(NOTEKEY,JSON.stringify(all));}}},
   /* a student's reply is saved on their own record (students/{id}.replies), keyed by the note */
-  async reply(note,kind,text){const key=note.mid||note.id,r={kind,text:String(text||"").slice(0,200),at:new Date().toISOString(),note:String(note.text||"").slice(0,200)};
-    if(window.KLFB&&KLFB.ready){await KLFB.reply(key,r);return KLFB.markRead(S.sid,note.id);}
-    const all=JSON.parse(localStorage.getItem("kl.replies")||"{}");(all[S.sid]=all[S.sid]||{})[key]=r;localStorage.setItem("kl.replies",JSON.stringify(all));return this.markRead(S.sid,note.id);},
+  async reply(note,kind,text){const key=note.mid||note.id,r={kind,text:String(text||"").slice(0,REPLYMAX),at:new Date().toISOString(),note:String(note.text||"").slice(0,200)};
+    if(window.KLFB&&KLFB.ready){
+      /* with no internet Firebase keeps the reply on the device and sends it later, so don't wait for ever. A refused reply throws, and the note stays */
+      const sent=await Promise.race([KLFB.reply(key,r).then(()=>true),new Promise(ok=>setTimeout(()=>ok(false),5000))]);
+      KLFB.markRead(S.sid,note.id);return sent;}
+    const all=JSON.parse(localStorage.getItem("kl.replies")||"{}");(all[S.sid]=all[S.sid]||{})[key]=r;localStorage.setItem("kl.replies",JSON.stringify(all));await this.markRead(S.sid,note.id);return true;},
   async replySeen(sids,keys){if(!keys.length)return;for(const sid of sids){if(window.KLFB&&KLFB.ready&&!/^demo-/.test(sid))await KLFB.replySeen(sid,keys);}},
   async setGroup(sids,gid){for(const sid of sids)await KLFB.setGroup(sid,gid);}
 };
-const REPLY={thanks:"Thanks, Sir!",today:"I'll do it today",help:"I need help"};
-/* student side: unread notes from Mr. Legall sit at the top of the route, with quick replies */
+const REPLY={thanks:"Thanks, Sir!",today:"I'll do it today",help:"I need help"},REPLYMAX=500;
+/* how a reply reads on the dashboard: the quick answer (if they tapped one), then their own words. kind "own" = own words only */
+const replyHTML=(r,tag=t=>`<b>${t}</b>`)=>(r.kind==="own"?"":tag(esc(REPLY[r.kind]||r.kind)))+(r.text?`${r.kind==="own"?"":" "}“${esc(r.text)}”`:"");
+/* half-written replies stay on the device until they are sent */
+const rDrafts=()=>{try{return JSON.parse(localStorage.getItem("kl.rdraft")||"{}");}catch(e){return {};}};
+const rDraft=(id,v)=>{const d=rDrafts();if(v)d[id]=v;else delete d[id];try{localStorage.setItem("kl.rdraft",JSON.stringify(d));}catch(e){}};
+/* student side: unread notes from Mr. Legall sit at the top of the route: write a reply, or tap a quick answer */
 async function noteCard(){const box=$("notebox");if(!box)return;const ns=(await KLCloud.notesFor(S.sid)).filter(n=>!n.read);
   box.innerHTML=ns.map(n=>`<div class="card mnote" data-note="${esc(n.id)}"><p class="kick" style="margin:0">A note from Mr. Legall · ${short(n.at.slice(0,10))}</p><p style="margin:6px 0 10px;font-size:18px">${esc(n.text)}</p>
-  <label class="note" style="display:block;margin:0 0 6px">Add your own words (you don't have to)<input class="rtxt" maxlength="200" style="display:block;width:100%;margin-top:4px;font:inherit;font-size:16px;padding:8px 10px;border-radius:10px;border:2px solid var(--line)"></label>
-  <div class="btnrow" style="margin:0">${Object.entries(REPLY).map(([k,t])=>`<button class="btn${k==="thanks"?"":" ghost"}" data-r="${k}">${t}</button>`).join("")}</div></div>`).join("");
-  box.querySelectorAll("[data-note]").forEach(c=>{const n=ns.find(x=>x.id===c.dataset.note);c.querySelectorAll("[data-r]").forEach(b=>b.onclick=async()=>{c.querySelectorAll("button").forEach(x=>x.disabled=true);
-    await KLCloud.reply(n,b.dataset.r,c.querySelector(".rtxt").value.trim());noteCard();toast(b.dataset.r==="help"?"Sent. Mr. Legall will see that you need help.":"Sent to Mr. Legall.");});});}
+  <label style="display:block;margin:0 0 8px;font-weight:700">Write back to Mr. Legall<textarea class="rtxt" rows="3" maxlength="${REPLYMAX}" placeholder="Type your reply here…" style="display:block;width:100%;margin-top:4px;font:inherit;font-weight:400;font-size:17px;padding:10px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink)">${esc(rDrafts()[n.id]||"")}</textarea></label>
+  <div class="btnrow" style="margin:0"><button class="btn" data-r="own">Send reply</button></div>
+  <p class="note" style="margin:14px 0 6px">Or tap a quick answer. Anything you typed goes with it.</p>
+  <div class="btnrow" style="margin:0">${Object.entries(REPLY).map(([k,t])=>`<button class="btn ghost" data-r="${k}">${t}</button>`).join("")}</div></div>`).join("");
+  box.querySelectorAll("[data-note]").forEach(c=>{const n=ns.find(x=>x.id===c.dataset.note),ta=c.querySelector(".rtxt"),bs=c.querySelectorAll("button");ta.oninput=()=>rDraft(n.id,ta.value);
+    bs.forEach(b=>b.onclick=async()=>{const k=b.dataset.r,v=ta.value.trim();if(k==="own"&&!v){ta.focus();return toast("Type your reply first.");}
+      bs.forEach(x=>x.disabled=true);ta.readOnly=true;let sent;
+      try{sent=await KLCloud.reply(n,k,v);}catch(e){bs.forEach(x=>x.disabled=false);ta.readOnly=false;return toast("Not sent. Your words are still here, so try again.");}
+      rDraft(n.id,"");noteCard();toast(!sent?"No internet right now. Your reply will go to Mr. Legall when you're back online.":k==="help"?"Sent. Mr. Legall will see that you need help.":"Sent to Mr. Legall.");});});}
 /* ---------- grouping: several records of one student shown as one (link only: nothing is deleted or overwritten) ---------- */
 function streakOf(done){let s=0;const t=realDay();for(const l of L.filter(l=>l.date<=t).reverse()){if(done[l.day]&&done[l.day]<=l.date)s++;else if(l.date===t)continue;else break;}return s;}
 /* time for one lesson across records: active minutes are merged (two devices open in the same minute count once);
@@ -1215,7 +1228,7 @@ function weekReport(rows,W){const t=realDay(),e=esc,dn=(s,l)=>s.days[l.day]&&s.d
    <table><tr><th>Lesson</th><th>Status</th><th>Points</th><th>Time</th></tr>${j.due.map(l=>{const d=s.days[l.day];return `<tr><td>Day ${l.day}: ${e(l.title)}</td><td>${d&&d.done?"Done "+short(d.done)+(d.done>l.date?" (caught up)":""):d?"Started, step "+((d.step||0)+1)+(d.nsteps?" of "+d.nsteps:"")+(d.left&&d.left.length?`<br><small>Left: ${d.left.map(e).join("; ")}</small>`:""):"Not started"}</td><td>${d?d.pts+(d.max?" / "+d.max+" ("+Math.round(d.pts/d.max*100)+"%)":""):"–"}</td><td>${d?fmtT(d.time):"–"}</td></tr>`;}).join("")}</table>
    ${s.missed&&s.missed.length?`<h3>Still to get right (${s.missed.length})</h3><ul>${s.missed.map(m=>`<li>Day ${m.day}: ${e(m.q)}…</li>`).join("")}</ul>`:`<p class="ok">Nothing left to get right.</p>`}
    ${s.cleared?`<p>Went back and got ${s.cleared} missed question${s.cleared>1?"s":""} right.</p>`:""}
-   ${Object.keys(s.replies||{}).length?`<h3>Replies to your notes</h3><ul>${Object.values(s.replies).map(r=>`<li><b>${e(REPLY[r.kind]||r.kind)}</b>${r.text?` “${e(r.text)}”`:""} <small>${short(r.at.slice(0,10))}</small></li>`).join("")}</ul>`:""}
+   ${Object.keys(s.replies||{}).length?`<h3>Replies to your notes</h3><ul>${Object.values(s.replies).map(r=>`<li>${replyHTML(r)} <small>${short(r.at.slice(0,10))}</small></li>`).join("")}</ul>`:""}
    ${f.cans.length?`<p><b>Ask in class:</b> “Show me that you can ${e(f.cans[f.cans.length-1])}.”</p>`:""}</section>`;
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kevin's Lunch · ${e(W.label)} · teacher summary</title><style>
 body{font:16px/1.45 "Trebuchet MS",system-ui,sans-serif;color:#1f2a37;margin:0;background:#fffdf7}main{max-width:900px;margin:0 auto;padding:20px}
@@ -1257,7 +1270,7 @@ function bindWeekPanel(){const box=$("weekbox");if(!box)return;const W=weekOf(re
     b.disabled=false;b.textContent="Download the weekend summary (one zip file)";};}
 /* the inbox: replies from students you have not looked at yet, "I need help" first */
 const inboxHTML=J=>{const it=J.flatMap(x=>unseenReplies(x.s).map(([k,r])=>({x,k,r}))).sort((a,b)=>((b.r.kind==="help")-(a.r.kind==="help"))||(a.r.at<b.r.at?1:-1));
-  return `<h2 style="margin:0 0 8px;font-size:22px">Inbox ${it.length?`<span class="rbadge${it.some(i=>i.r.kind==="help")?" help":""}">${it.length} new</span>`:""}</h2>`+(it.length?`<ul class="inb">${it.map(i=>`<li data-sid="${esc(i.x.s.sid)}" tabindex="0"><b>${esc(i.x.s.name)}</b> <small>${esc(i.x.s.cls)} · ${short(i.r.at.slice(0,10))}</small><br><span class="flag ${i.r.kind==="help"?"bad":"good"}">${esc(REPLY[i.r.kind]||i.r.kind)}</span>${i.r.text?` “${esc(i.r.text)}”`:""}${i.r.note?`<br><small>In reply to: “${esc(i.r.note)}”</small>`:""}</li>`).join("")}</ul>`:`<p class="note" style="margin:0">No new replies.</p>`);};
+  return `<h2 style="margin:0 0 8px;font-size:22px">Inbox ${it.length?`<span class="rbadge${it.some(i=>i.r.kind==="help")?" help":""}">${it.length} new</span>`:""}</h2>`+(it.length?`<ul class="inb">${it.map(i=>`<li data-sid="${esc(i.x.s.sid)}" tabindex="0"><b>${esc(i.x.s.name)}</b> <small>${esc(i.x.s.cls)} · ${short(i.r.at.slice(0,10))}</small><br>${replyHTML(i.r,t=>`<span class="flag ${i.r.kind==="help"?"bad":"good"}">${t}</span>`)}${i.r.note?`<br><small>In reply to: “${esc(i.r.note)}”</small>`:""}</li>`).join("")}</ul>`:`<p class="note" style="margin:0">No new replies.</p>`);};
 function bindInbox(){const J=classView.J||[],box=$("inbox");if(!box)return;box.innerHTML=inboxHTML(J);
   box.querySelectorAll("li").forEach(li=>{const go=()=>{const x=J.find(x=>x.s.sid===li.dataset.sid);if(!x)return;detail(x);const d=$("sdetail");if(d)d.scrollIntoView({behavior:"smooth",block:"start"});};li.onclick=go;li.onkeydown=e=>{if(e.key==="Enter")go();};});}
 /* the parent update: effort only (never scores, wrong answers or anything about retesting), rebuilt from the latest data each time it is opened */
@@ -1286,7 +1299,7 @@ async function detail({s,j}){const box=$("sdetail"),first=esc(s.name.split(" ")[
   const raw=(await Promise.all(sids.map(id=>KLCloud.notesFor(id)))).flat(),byKey={};
   raw.forEach(n=>{const k=n.mid||n.id,o=byKey[k]=byKey[k]||{key:k,text:n.text,at:n.at,read:"",copies:[]};o.copies.push({sid:n.sid,id:n.id});if(n.read&&(!o.read||n.read<o.read))o.read=n.read;});
   const notes=Object.values(byKey).sort((a,b)=>a.at<b.at?-1:1),reps=s.replies||{},newKeys=unseenReplies(s).map(([k])=>k);
-  const rep=k=>{const r=reps[k];return r?`<div class="rep${r.kind==="help"?" help":""}">${newKeys.includes(k)?'<span class="flag bad">New</span> ':""}<b>${esc(REPLY[r.kind]||r.kind)}</b>${r.text?` “${esc(r.text)}”`:""} <small>(${short(r.at.slice(0,10))})</small></div>`:"";};
+  const rep=k=>{const r=reps[k];return r?`<div class="rep${r.kind==="help"?" help":""}">${newKeys.includes(k)?'<span class="flag bad">New</span> ':""}${replyHTML(r)} <small>(${short(r.at.slice(0,10))})</small></div>`:"";};
   const others=live?(classView.J||[]).map(x=>x.s).filter(o=>o.sid!==s.sid&&!o.demo):[],nn=normName(s.name);
   others.sort((a,b)=>((normName(b.name)===nn)-(normName(a.name)===nn))||((b.cls===s.cls)-(a.cls===s.cls))||(a.name>b.name?1:-1));
   box.innerHTML=`<div class="card" style="margin-top:16px"><h2 style="margin-top:0">${esc(s.name)} <small style="font-size:15px;color:var(--soft)">${esc(s.cls)}</small></h2>
@@ -1298,7 +1311,7 @@ async function detail({s,j}){const box=$("sdetail"),first=esc(s.name.split(" ")[
   <textarea id="prt" readonly rows="9" style="width:100%;font:inherit;font-size:16px;padding:10px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink)">${esc(parentReport(s,j))}</textarea>
   <p><button class="btn gold" id="prc">Copy for WhatsApp</button></p>
   <h3>Progress card for ${first}</h3><p class="note" style="margin-top:0">A calendar picture to send on WhatsApp, with a message for ${first} and one for the parents.</p>${cardRow({s,j},null)}
-  <h3>Send ${first} a note</h3><p class="note" style="margin-top:0">It shows at the top of their route next time they open Kevin's Lunch${ms.length>1?", on every device they have used":""}, with buttons to reply. Things you could mention:</p>
+  <h3>Send ${first} a note</h3><p class="note" style="margin-top:0">It shows at the top of their route next time they open Kevin's Lunch${ms.length>1?", on every device they have used":""}, with a box to write back and quick-answer buttons. Things you could mention:</p>
   <div class="btnrow" id="chips">${j.praise.map(p=>`<button class="btn ghost" type="button">${esc(p)}</button>`).join("")||'<span class="note">Nothing yet: they have not started.</span>'}</div>
   <textarea id="ntxt" rows="3" style="width:100%;margin-top:10px;font:inherit;font-size:17px;padding:10px;border-radius:12px;border:2px solid var(--line)" placeholder="Write your note in your own words…"></textarea>
   <p><button class="btn gold" id="nsend">Send note</button></p>
@@ -1599,7 +1612,7 @@ async function sendNote(sid, text, mid, at) {
 async function deleteNote(sid, id) { await F.deleteDoc(F.doc(db, "students", sid, "notes", id)); }
 /* student: a reply is saved on their own record, so it is kept with the rest of their progress */
 async function reply(key, r) {
-  try { await F.setDoc(F.doc(db, "students", user.uid), { replies: { [key]: r } }, { merge: true }); } catch (e) { console.warn("Reply not saved online", e); }
+  await F.setDoc(F.doc(db, "students", user.uid), { replies: { [key]: r } }, { merge: true });
 }
 /* teacher: mark replies as seen (the unread badge goes away) */
 async function replySeen(sid, keys) {
