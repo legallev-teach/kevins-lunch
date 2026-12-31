@@ -330,8 +330,8 @@ const Suite = (() => {
     setProfile: p => { profile = {displayName: p.displayName, classGroup: p.classGroup || ""}; sv("profile", profile); schedule(); },
     status: () => status,
     on: (t, f) => listeners[t].push(f),
-    /* Saturday until 6 pm: tools close for the Sabbath, except on the catch-up days (same dates as CATCHUP in index.html). */
-    sabbath: () => { const n = new Date(), d = ymd(n); return n.getDay() === 6 && n.getHours() < 18 && !(d >= "2026-12-31" && d <= "2027-01-05"); }
+    /* Saturday until 6 pm: tools close for the Sabbath. */
+    sabbath: () => { const n = new Date(); return n.getDay() === 6 && n.getHours() < 18; }
   };
 })();
 window.Suite = Suite;
