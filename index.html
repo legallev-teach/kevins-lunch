@@ -378,6 +378,8 @@ const KEY="kevinsLunch.v1";
 const TEACHER_HASH="a003efda556e13acc8a1dd1572c5625d81f7e3df764e93479fefc1c5a15308ac";   /* fingerprint (SHA-256) of the teacher code; the code itself is not stored in the page */
 /* lesson dates live in lessons.js. Days off (no lesson, streak not broken): */
 const BREAKS={"2026-12-24":"Christmas Eve","2026-12-25":"Christmas Day","2026-12-26":"Boxing Day","2026-12-31":"Old Year's Day","2027-01-01":"New Year's Day"};
+/* catch-up days (Andrew, 31 Dec): from the first date to the last, nothing closes, not even on Saturday, so students can catch up. After the last date the Saturday closing comes back by itself */
+const CATCHUP=["2026-12-31","2027-01-05"];
 const sha256=s=>{const K=[],H=[];let n=2,c=0;const f=x=>(x-(x|0))*4294967296|0;while(c<64){let p=1;for(let d=2;d*d<=n;d++)if(n%d===0){p=0;break;}if(p){if(c<8)H[c]=f(Math.pow(n,1/2));K[c++]=f(Math.cbrt(n));}n++;}
  const b=unescape(encodeURIComponent(s)),l=b.length,w=[];for(let i=0;i<l;i++)w[i>>2]|=b.charCodeAt(i)<<(24-i%4*8);w[l>>2]|=0x80<<(24-l%4*8);const L=((l+8>>6)+1)*16;w[L-1]=l*8;for(let i=0;i<L;i++)w[i]=w[i]|0;
  const r=(x,y)=>x>>>y|x<<(32-y);let h=H.slice();for(let j=0;j<L;j+=16){const W=w.slice(j,j+16);let [a,b2,c2,d,e,f2,g,hh]=h;for(let i=0;i<64;i++){if(i>15){const x=W[i-15],y=W[i-2];W[i]=(W[i-16]+(r(x,7)^r(x,18)^x>>>3)+W[i-7]+(r(y,17)^r(y,19)^y>>>10))|0;}
@@ -454,7 +456,8 @@ const ptsDay=d=>{const m=maxDay(d),p=ptsRaw(d);return m?Math.min(p,m):p;};
 const ptsOf=d=>maxDay(d)?`${ptsDay(d)} / ${maxDay(d)} points`:`${ptsDay(d)} points`;
 const reachedEnd=d=>(S.nsteps||{})[d]!=null&&(S.step[d]||0)>=S.nsteps[d]-1;
 function tryDone(d){if(!S.done[d]&&mastered(d)&&reachedEnd(d)){S.done[d]=today();setTimeout(()=>toast("Lesson complete! Well done."),400);}}
-const sabbath=()=>{if(S.teacher&&!S.fakeToday)return false;return parse(today()).getDay()===6&&(S.fakeToday||new Date().getHours()<18);};
+const catchUp=()=>today()>=CATCHUP[0]&&today()<=CATCHUP[1];
+const sabbath=()=>{if((S.teacher&&!S.fakeToday)||catchUp())return false;return parse(today()).getDay()===6&&(S.fakeToday||new Date().getHours()<18);};
 function streak(){let s=0;const t=today();for(const l of L.filter(l=>l.date<=t).reverse()){if(S.done[l.day]&&S.done[l.day]<=l.date)s++;else if(l.date===t)continue;else break;}return s;}
 /* today's study, for students/{id}/dailyLogs/{date}: questions tried, right, seconds (real date, never the teacher's pretend date) */
 const dayLog=()=>{S.daily=S.daily||{};const k=ymd(new Date());return S.daily[k]=S.daily[k]||{q:0,c:0,s:0};};
@@ -676,9 +679,9 @@ function todayCard(){
   if(t<first.date)return `<div class="card today"><h3>Your first lesson opens on ${nice(first.date)}</h3><p>Then one short lesson each weekday. Finish every step of a lesson to complete it.</p></div>`;
   if(tl&&!S.done[tl.day])return `<div class="card today" style="--tone:${tl.c}"><h3>Today: ${esc(tl.title)}</h3><p>${esc(tl.topic)} · about ${Math.max(15,Math.round(Object.keys(tl.qs||{}).length*1.2/5)*5)} minutes</p><a class="btn" href="#day-${tl.day}">Start today's lesson</a></div>`;
   if(t>last.date&&!due.length&&!bonusLeft())return `<div class="card today"><h3>You finished the whole route!</h3><p>All the way from Grandma's garden to Kevin's cells. Be proud of that. See you in January.</p></div>`;
-  const why=overdue()?"No new lesson today, but your bonus day is still waiting.":BREAKS[t]?`Happy ${BREAKS[t]}! No lesson today. Enjoy it with your family.`:[0,6].includes(parse(t).getDay())?"It's the weekend. No new lesson today.":tl?"Today's lesson is done. Well done!":"No lesson today.";
+  const why=overdue()?"No new lesson today, but your bonus day is still waiting.":BREAKS[t]?`Happy ${BREAKS[t]}! No ${catchUp()?"new ":""}lesson today. Enjoy it with your family.`:[0,6].includes(parse(t).getDay())?"It's the weekend. No new lesson today.":tl?"Today's lesson is done. Well done!":"No lesson today.";
   const cu=due[0];
-  return `<div class="card today"><h3>${why}</h3>${cu?`<p>When you have time, you can catch up on ${esc(cu.title)}.</p><a class="btn ghost" href="#day-${cu.day}">Catch up on Day ${cu.day}</a>`:nxt?early(nxt)&&nxt.ready&&!S.done[nxt.day]?`<p>You are all caught up, so the next lesson is open early. Want to keep going?</p><a class="btn ghost" href="#day-${nxt.day}">Work ahead: Day ${nxt.day}, ${esc(nxt.title)}</a>`:`<p>You are all caught up. Next stop: <b>${esc(nxt.title)}</b>, which opens on ${nice(nxt.date)}.</p>${preview()&&nxt.ready?`<a class="btn ghost" href="#day-${nxt.day}">Teacher preview: open Day ${nxt.day}</a>`:""}`:"<p>You are all caught up.</p>"}</div>`;
+  return `<div class="card today"><h3>${why}</h3>${cu?`<p>${catchUp()?`All ${L.length} lessons are open every day up to ${nice(CATCHUP[1])}, so you can do more than one a day if you feel like it. Next one for you: <b>${esc(cu.title)}</b>`:`When you have time, you can catch up on ${esc(cu.title)}.`}</p><a class="btn ghost" href="#day-${cu.day}">Catch up on Day ${cu.day}</a>`:nxt?early(nxt)&&nxt.ready&&!S.done[nxt.day]?`<p>You are all caught up, so the next lesson is open early. Want to keep going?</p><a class="btn ghost" href="#day-${nxt.day}">Work ahead: Day ${nxt.day}, ${esc(nxt.title)}</a>`:`<p>You are all caught up. Next stop: <b>${esc(nxt.title)}</b>, which opens on ${nice(nxt.date)}.</p>${preview()&&nxt.ready?`<a class="btn ghost" href="#day-${nxt.day}">Teacher preview: open Day ${nxt.day}</a>`:""}`:"<p>You are all caught up.</p>"}</div>`;
 }
 /* the dasheen bush: one leaf for each lesson finished, a rolled young leaf for the next one */
 const LEAF_P=[[100,26,0,.58],[80,114,32,.5],[120,112,-32,.5],[64,92,45,.57],[136,90,-45,.57],[88,72,18,.66],[112,68,-18,.66],[50,64,55,.55],[150,62,-55,.55],[100,46,0,.72],[74,42,30,.58],[126,40,-30,.58]];
